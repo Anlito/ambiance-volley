@@ -1,8 +1,8 @@
 // Hors ligne : l'appli est gardée dans la tablette dès la première ouverture.
 // Changer VERSION à chaque mise à jour de l'appli.
-const VERSION='6';
+const VERSION='7';
 const CACHE='ambiance-volley-'+VERSION;
-const FILES=['./','index.html','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
+const FILES=['./','index.html','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','sons/sifflet.wav'];
 self.addEventListener('install',e=>{ e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate',e=>e.waitUntil(
   caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('ambiance-volley-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

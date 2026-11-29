@@ -3,9 +3,9 @@
 Application pour tablette (format paysage) : l'arbitre note le score et lance l'ambiance sonore d'un match de volley.
 
 - **Score** : toucher le grand chiffre = +1 (le service passe à cette équipe), « −1 » pour corriger. Sets de 25 points avec 2 points d'écart, 5e set en 15 points, match en 3 sets gagnants. Badges « Balle de set / Balle de match ».
-- **Temps morts** : 2 par équipe et par set. Buzzer, musique (rotation entre les 3 titres), compte à rebours de 30 s, fondu de la musique sur les 3 dernières secondes, buzzer de reprise. « Annuler » rend le temps mort à l'équipe.
-- **Entre les sets** : musique lancée automatiquement, minuteur de 3 min (buzzer à la fin), « Annuler le dernier point » si le point de fin de set était une erreur.
-- **Effets** : Ace, Super attaque, Monster block, Sauvetage, Too hot to handle, Discussion / challenge, Applaudissements (le bouton clignote sur balle de set ou de match). Retoucher un effet en cours l'arrête ; la musique baisse pendant un effet.
+- **Temps morts** : 2 par équipe et par set. Buzzer, 5 s d'attente, puis musique (rotation entre les 3 titres), compte à rebours de 30 s, fondu de la musique sur les 3 dernières secondes, buzzer de reprise. « Annuler » rend le temps mort à l'équipe.
+- **Entre les sets** : double buzzer, 5 s d'attente, puis musique lancée automatiquement, minuteur de 3 min (buzzer à la fin), « Annuler le dernier point » si le point de fin de set était une erreur.
+- **Effets** : Ace, Super attaque, Monster block, Sauvetage, Too hot to handle, Discussion / challenge, Sifflet, Applaudissements (le bouton clignote sur balle de set ou de match). Retoucher un effet en cours l'arrête ; la musique baisse pendant un effet.
 - **Feuille de match** : bouton « 📋 Match » : points de chaque set et sets gagnés par équipe, bouton « Copier le résultat ». Chaque match terminé est gardé dans l'historique de la tablette (date, durée, détail des sets) ; un match abandonné par « Nouveau match » y est noté « interrompu ».
 - **Côtés** : bouton « ⇄ Côtés » en haut pour échanger les équipes à l'écran (changement automatique à chaque set et à 8 points du 5e set, réglable).
 - Le match est sauvegardé sur la tablette (pas de perte si la page se recharge), l'écran reste allumé.
@@ -27,6 +27,8 @@ Bouton **⬇️ Préparer le mode hors ligne** (bandeau jaune ou Réglages) : l'
 Pour que ce bouton trouve les sons, les fichiers MP3 doivent être dans le dossier `sons/` du dépôt, avec les noms attendus (`ace.mp3`, `tm-song-2.mp3`, `set-jump.mp3`…).
 
 ## Sons
+
+Le sifflet (`sons/sifflet.wav`) est un son de synthèse créé pour l'appli : il est dans le dépôt et toujours disponible.
 
 Les fichiers sont dans `sons/` (noms attendus dans `SLOTS`, en haut du script de `index.html`).
 Sans ce dossier (par exemple si l'appli est en ligne sans les MP3), **Réglages → Importer des sons** : on choisit tous les fichiers d'un coup, ils sont reconnus d'après leur nom et gardés dans la tablette.

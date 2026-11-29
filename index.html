@@ -25,7 +25,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
   user-select:none;-webkit-user-select:none;touch-action:manipulation}
 button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
 button:disabled{opacity:.35;cursor:default}
-.app{height:100dvh;display:grid;grid-template-rows:auto auto 1fr;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+.app{height:100vh;height:100dvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 
 /* Barre du haut */
 .top{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}
@@ -42,7 +42,7 @@ button:disabled{opacity:.35;cursor:default}
 #bInstall{background:var(--ok);color:#06210f}
 
 /* Zone principale */
-.main{display:grid;grid-template-columns:1fr minmax(260px,30%) 1fr;gap:12px;padding:12px;min-height:0}
+.main{flex:1;display:grid;grid-template-columns:1fr minmax(260px,30%) 1fr;gap:12px;padding:12px;min-height:0}
 .team{--c:var(--c0);display:flex;flex-direction:column;gap:10px;min-height:0;background:var(--panel);
   border-radius:var(--r);padding:12px;border-top:6px solid var(--c)}
 .team[data-t="1"]{--c:var(--c1)}
@@ -113,6 +113,7 @@ table.sheet td.tot{font-size:1.4em;font-weight:900}
 .card .sub{color:var(--mut);font-size:17px;margin-top:-8px}
 .big{font-size:min(28vh,18vw);font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
 .big.end{color:var(--warn)}
+.big.prep{color:var(--mut)}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .btn{background:var(--panel2);border-radius:14px;padding:14px 20px;font-weight:800;font-size:17px}
 .btn.prim{background:var(--ok);color:#06210f}
@@ -205,6 +206,7 @@ const SLOTS = [
   {id:'fireball',  kind:'fx',  label:'Too hot to handle', icon:'🔥', file:'fireball.mp3',      kw:['fireball','too hot','too-hot']},
   {id:'challenge', kind:'fx',  label:'Discussion / challenge',icon:'🧐', file:'challenge.mp3', kw:['challenge','discussion','faute']},
   {id:'clapping',  kind:'fx',  label:'Balle de set / match',icon:'👏', file:'clapping.mp3',    kw:['clapping','balle de set','balle de match']},
+  {id:'sifflet',   kind:'fx',  label:'Sifflet',           icon:'😙', file:'sifflet.wav',       kw:['sifflet','whistle']},
   {id:'buzzer',    kind:'sys', label:'Buzzer',            icon:'📣', file:'buzzer.mp3',        kw:['buzzer']},
   {id:'tm1', kind:'tm',  label:'I Gotta Feeling',   file:'tm-i-gotta-feeling.mp3',   kw:['gotta feeling']},
   {id:'tm2', kind:'tm',  label:'Song 2',            file:'tm-song-2.mp3',            kw:['song 2','song-2']},
@@ -347,12 +349,11 @@ function endSet(w){
   const g=G(); g.sets.push({s:[...g.score],w});
   g.phase = setsWon(w)===3 ? 'end' : 'interval';
   if(g.phase==='end') archive(g,'fini');
-  stopFx(); save(); render();
-  openInterval();
-  if(S.settings.autoSetMusic) playMusic(nextSetTrack());
+  stopFx(); stopMusic(300); save(); render();
+  openInterval(true);
 }
 function nextSet(){
-  const g=G(); stopMusic(1500); clearInterval(interT);
+  const g=G(); stopMusic(1500); clearInterval(interT); clearTimeout(buzzT); interPrep=0;
   g.score=[0,0]; g.tm=[0,0]; g.side8=false; g.phase='play';
   g.serve = g.sets.length%2===0 ? g.firstServe : 1-g.firstServe;
   if(S.settings.autoSwap) g.swapped=!g.swapped;
@@ -364,7 +365,7 @@ function undoLast(){
   const wasPlay=G().phase==='play', wasEnd=G().phase==='end', id=G().start;
   S.game=JSON.parse(undo.pop()); save();
   if(wasEnd && G().phase!=='end'){ HIST=HIST.filter(h=>h.id!==id); saveHist(); }   // victoire annulée
-  if(!wasPlay && G().phase==='play'){ stopMusic(800); clearInterval(interT); closeOv(); }
+  if(!wasPlay && G().phase==='play'){ stopMusic(800); clearInterval(interT); clearTimeout(buzzT); interPrep=0; closeOv(); }
   render();
 }
 function nextSetTrack(){
@@ -373,40 +374,49 @@ function nextSetTrack(){
 
 /* ============ Temps mort ============ */
 let tmo=null;
+const PREP=5000;   // attente après le(s) buzzer(s) avant de lancer minuteur et musique
+function buzzDur(){ const d=players.buzzer&&players.buzzer.el.duration; return isFinite(d)&&d>0 ? d*1000 : 1700; }
 function startTimeout(t){
   const g=G(); if(g.phase!=='play' || g.tm[t]>=2) return;
   snap(); g.tm[t]++; save(); render();
   stopFx(); stopMusic(300);
   const l=ofKind('tm'); const track=l[g.tmIdx%l.length]; g.tmIdx++; save();
   const dur=S.settings.tmDur*1000;
-  tmo={t,end:Date.now()+dur,dur,faded:false,done:false};
+  tmo={t,prep:Date.now()+buzzDur()+PREP,end:0,dur,track,faded:false,done:false};
   playP('buzzer');
-  tmo.mt=setTimeout(()=>{ if(tmo && !tmo.done) playMusic(track); },900);
   tmo.it=setInterval(tickTimeout,100);
   ovMode='tmo'; openOv(); tickTimeout();
 }
 function tickTimeout(){
   if(!tmo || tmo.done) return;
+  const n=document.getElementById('tmoN'), b=document.getElementById('tmoBar'), l=document.getElementById('tmoLbl');
+  if(tmo.prep){
+    const p=tmo.prep-Date.now();
+    if(p>0){ if(n){ n.textContent=Math.ceil(Math.min(p,PREP)/1000); n.classList.add('prep'); } if(l) l.textContent='Le temps mort démarre dans…'; if(b) b.style.width='100%'; return; }
+    tmo.prep=0; tmo.end=Date.now()+tmo.dur;
+    if(!curMusic) playMusic(tmo.track);
+    return tickTimeout();
+  }
+  if(l) l.textContent='Temps mort en cours'; if(n) n.classList.remove('prep');
   const rem=tmo.end-Date.now();
   if(rem<=3000 && !tmo.faded && curMusic){ tmo.faded=true; fade(curMusic,0,Math.max(300,rem-300)); }
   if(rem<=0){ finishTimeout(true); return; }
-  const n=document.getElementById('tmoN'), b=document.getElementById('tmoBar');
   if(n){ n.textContent=Math.ceil(rem/1000); n.classList.toggle('end',rem<=5000); }
   if(b) b.style.width=(100*rem/tmo.dur)+'%';
 }
 function finishTimeout(buzz){
-  if(!tmo) return; tmo.done=true; clearInterval(tmo.it); clearTimeout(tmo.mt);
+  if(!tmo) return; tmo.done=true; clearInterval(tmo.it);
   stopMusic(buzz?150:600);
   if(buzz){ playP('buzzer'); }
   const n=document.getElementById('tmoN'); if(n){ n.textContent='GO'; n.classList.add('end'); }
   setTimeout(()=>{ tmo=null; if(ovMode==='tmo') closeOv(); }, buzz?1300:0);
 }
 function cancelTimeout(){
-  if(!tmo) return; const t=tmo.t; tmo.done=true; clearInterval(tmo.it); clearTimeout(tmo.mt);
+  if(!tmo) return; const t=tmo.t; tmo.done=true; clearInterval(tmo.it);
   tmo=null; stopMusic(400); G().tm[t]=Math.max(0,G().tm[t]-1); G().tmIdx=Math.max(0,G().tmIdx-1); save(); closeOv(); render();
   toast('Temps mort annulé');
 }
-function switchTimeoutTrack(id){ if(!tmo||tmo.done) return; clearTimeout(tmo.mt); tmo.faded=false; playMusic(id); }
+function switchTimeoutTrack(id){ if(!tmo||tmo.done) return; tmo.track=id; tmo.faded=false; playMusic(id); }
 
 /* ============ Affichage ============ */
 const $=id=>document.getElementById(id);
@@ -447,7 +457,7 @@ function paintFx(){
   $('fxgrid').innerHTML = ofKind('fx').map(id=>{
     const p=players[id]; const cls=['fx'];
     if(curFx && curFx.id===id) cls.push('playing');
-    if(id==='clapping'){ cls.push('wide'); if(hot && !(curFx&&curFx.id===id)) cls.push('hot'); }
+    if(id==='clapping'){ if(hot && !(curFx&&curFx.id===id)) cls.push('hot'); }
     if(p && p.ok===false) cls.push('missing');
     return `<button class="${cls.join(' ')}" data-act="fx" data-id="${id}"><span class="ic">${SLOT[id].icon}</span>${esc(SLOT[id].label)}</button>`;
   }).join('');
@@ -455,21 +465,32 @@ function paintFx(){
 function paintNow(){ $('nowplay').textContent = curMusic ? '🎵 '+labelOf(curMusic.id) : ''; }
 
 /* --- Superposition --- */
-let ovMode=null, interT=null, interEnd=0, interDone=false;
+let ovMode=null, interT=null, interEnd=0, interDone=false, interPrep=0, buzzT=null;
 function openOv(){ $('ov').classList.add('on'); paintOverlay(); }
 function closeOv(){ ovMode=null; $('ov').classList.remove('on'); }
-function openInterval(){
+function openInterval(withBuzz){
   ovMode = G().phase==='end' ? 'end' : 'inter';
-  clearInterval(interT); interDone=false;
-  if(ovMode==='inter' && S.settings.interDur>0){
-    interEnd=Date.now()+S.settings.interDur*1000;
-    interT=setInterval(tickInter,250);
+  clearInterval(interT); clearTimeout(buzzT); interDone=false; interPrep=0;
+  if(withBuzz){                                   // double buzzer, puis 5 s avant minuteur et musique
+    const d=buzzDur(); playP('buzzer'); buzzT=setTimeout(()=>playP('buzzer'),d+150);
+    interPrep=Date.now()+2*d+150+PREP;
   }
+  interEnd=(interPrep||Date.now())+S.settings.interDur*1000;
+  interT=setInterval(tickInter,250);
   openOv(); tickInter();
 }
 function tickInter(){
-  if(ovMode!=='inter' || !S.settings.interDur) return;
-  const rem=interEnd-Date.now(), el=$('interN');
+  const el=$('interN'), lb=$('interLbl'), shown=ovMode==='inter'||ovMode==='end';
+  if(interPrep){
+    const p=interPrep-Date.now();
+    if(p>0){ if(shown&&el){ el.textContent=Math.ceil(Math.min(p,PREP)/1000); el.classList.add('prep'); } if(shown&&lb) lb.textContent=(G().phase==='end'?'Musique':'Minuteur et musique')+' dans…'; return; }
+    interPrep=0; if(el) el.classList.remove('prep');
+    if(S.settings.autoSetMusic && !curMusic) playMusic(nextSetTrack());
+  }
+  if(G().phase!=='interval' || !S.settings.interDur){ if(shown&&el&&G().phase==='end') el.textContent=''; if(shown&&lb&&G().phase==='end') lb.textContent=''; if(G().phase==='end') clearInterval(interT); return; }
+  if(!shown) return;
+  if(lb) lb.textContent='Pause entre les sets';
+  const rem=interEnd-Date.now();
   if(rem<=0){ if(interDone) return; interDone=true; clearInterval(interT); if(el) el.textContent='0:00';
     stopMusic(2500); setTimeout(()=>playP('buzzer'),2500); return; }
   const s=Math.ceil(rem/1000); if(el) el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
@@ -481,6 +502,7 @@ function paintOverlay(){
   if(ovMode==='tmo' && tmo){
     c.innerHTML=`<h2 style="color:var(--c${tmo.t})">⏱ Temps mort — ${esc(st.names[tmo.t])}</h2>
       <div class="sub">${esc(st.names[0])} ${g.score[0]} – ${g.score[1]} ${esc(st.names[1])}</div>
+      <div class="sub" id="tmoLbl" style="margin:0;font-weight:800"></div>
       <div class="big" id="tmoN">${st.tmDur}</div>
       <div class="bar"><i id="tmoBar" style="width:100%"></i></div>
       <div class="row">${trackBtns(['tm'])}</div>
@@ -494,7 +516,7 @@ function paintOverlay(){
     c.innerHTML=`<h2 style="color:var(--c${w})">${end?'🏆 '+esc(st.names[w])+' gagne le match !':'Set '+g.sets.length+' pour '+esc(st.names[w])}</h2>
       <div class="sub">${esc(st.names[0])} <b>${setsWon(0)}</b> set${setsWon(0)>1?'s':''} – <b>${setsWon(1)}</b> set${setsWon(1)>1?'s':''} ${esc(st.names[1])}</div>
       <div class="final">${g.sets.map((s,i)=>`<span class="chip">S${i+1} <b class="${s.w===0?'w0':''}">${s.s[0]}</b>–<b class="${s.w===1?'w1':''}">${s.s[1]}</b></span>`).join('')}</div>
-      ${!end && st.interDur>0?`<div class="big" id="interN" style="font-size:min(18vh,12vw)"></div>`:''}
+      ${(!end && st.interDur>0) || interPrep?`<div class="sub" id="interLbl" style="margin:0;font-weight:800"></div><div class="big" id="interN" style="font-size:min(18vh,12vw)"></div>`:''}
       <div class="row">${trackBtns(['set'])}</div>
       <div class="row">
         ${curMusic?`<button class="btn" data-act="musicStop">⏹ Couper la musique</button>`:''}
@@ -776,7 +798,7 @@ document.addEventListener('input',e=>{
   save(); render();
 });
 $('bSettings').onclick=()=>{ ovMode='settings'; openOv(); };
-$('bMusic').onclick=()=>{ if(G().phase!=='play'){ openInterval(); return; } ovMode='music'; openOv(); };
+$('bMusic').onclick=()=>{ if(G().phase!=='play'){ ovMode=G().phase==='end'?'end':'inter'; openOv(); return; } ovMode='music'; openOv(); };
 $('bStop').onclick=()=>stopAll();
 $('bFull').onclick=()=>{ const d=document; if(d.fullscreenElement) d.exitFullscreen(); else (d.documentElement.requestFullscreen||d.documentElement.webkitRequestFullscreen||(()=>{})).call(d.documentElement); };
 $('ov').addEventListener('click',e=>{ if(e.target.id==='ov' && (ovMode==='settings'||ovMode==='music')){ closeOv(); render(); } });
