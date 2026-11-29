@@ -177,7 +177,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:15p
     <button class="tbtn" id="bFull" title="Plein écran">⛶</button>
   </header>
 
-  <div class="missing-bar" id="missBar" hidden><span id="missTxt"></span><button class="btn prim" data-act="import">📂 Importer les sons</button><button class="btn" data-act="openSounds">Voir la liste</button></div>
+  <div class="missing-bar" id="missBar" hidden><span id="missTxt"></span><button class="btn prim" data-act="prepare">⬇️ Préparer le hors ligne</button><button class="btn" data-act="import">📂 Importer</button><button class="btn" data-act="openSounds">Voir la liste</button></div>
   <main class="main" id="main">
     <section class="team" data-t="0" id="t0"></section>
     <section class="pad" id="pad">
@@ -518,6 +518,8 @@ function paintOverlay(){
     paintSettings(c);
   } else if(ovMode==='sheet'){
     paintSheet(c);
+  } else if(ovMode==='dl' || ovMode==='dlEnd'){
+    paintDl(c);
   } else if(ovMode==='assign'){
     paintAssign(c);
   }
@@ -588,6 +590,7 @@ function paintSettings(c){
     <label class="f">Volume général <input type="range" min="0" max="1" step="0.05" data-set="volume" value="${st.volume}"></label>
     <h3>Installation et hors ligne</h3>
     <p class="note" id="offline"></p>
+    <div class="row" style="justify-content:flex-start"><button class="btn prim" data-act="prepare">⬇️ Préparer le mode hors ligne</button></div>
     <h3>Sons</h3>
     <p class="note">✓ = son prêt, ✗ = fichier manquant. Bouton « Importer des sons » : choisissez plusieurs fichiers d'un coup, l’appli propose de les ranger d’après leur nom (ace, block, tsunami, jump…) et vous corrigez si besoin avant d’enregistrer. Ils sont gardés sur cette tablette, même sans Internet. Astuce Android : choisir les fichiers depuis « Téléchargements » ou « Fichiers » plutôt que depuis « Audio », pour garder leur vrai nom. « Changer » remplace un son par un autre fichier.</p>
     <div class="row" style="justify-content:flex-start">
@@ -668,6 +671,46 @@ document.addEventListener('change',e=>{
   if(e.target.value) pending.forEach((p,j)=>{ if(j!==+i && p.slot===e.target.value) p.slot=''; });
   paintAssign($('card'));
 });
+/* Mode hors ligne : télécharge tous les sons depuis le site et les garde dans la tablette */
+let dl=null;
+async function prepareOffline(){
+  if(dl) return;
+  if(!navigator.onLine){ toast('Pas de connexion Internet<br><small>Connectez la tablette puis réessayez</small>'); return; }
+  dl={done:0,total:SLOTS.length,ok:0,miss:[]};
+  ovMode='dl'; openOv();
+  try{ if(navigator.storage&&navigator.storage.persist) await navigator.storage.persist(); }catch(e){}
+  try{ const c=await caches.open((await caches.keys()).find(k=>k.startsWith('ambiance-volley-'))||'ambiance-volley-app'); await c.addAll(['./','index.html','manifest.webmanifest']); }catch(e){}
+  for(const sl of SLOTS){
+    try{
+      if(custom[sl.id]){ dl.ok++; dl.done++; paintOverlay(); continue; }   // déjà dans la tablette (ou choisi à la main) : on garde
+      const r=await fetch('sons/'+sl.file,{cache:'no-store'});
+      if(!r.ok) throw new Error(r.status);
+      const blob=await r.blob(); if(blob.size<1000 || /text|html/.test(blob.type)) throw new Error('vide');
+      const b=new Blob([blob],{type:'audio/mpeg'});
+      await DB.put(sl.id,{blob:b,name:SLOT[sl.id].label});
+      if(custom[sl.id]) URL.revokeObjectURL(custom[sl.id].url);
+      custom[sl.id]={blob:b,name:SLOT[sl.id].label,url:URL.createObjectURL(b)};
+      dropPlayer(sl.id); player(sl.id); dl.ok++;
+    }catch(e){ if(!custom[sl.id]) dl.miss.push(sl.id); else dl.ok++; }
+    dl.done++; paintOverlay();
+  }
+  const res=dl; dl=null; paintMissing(); paintFx();
+  ovMode='dlEnd'; dlRes=res; openOv();
+}
+let dlRes=null;
+function paintDl(c){
+  if(ovMode==='dl' && dl){
+    c.innerHTML='<h2>⬇️ Préparation du mode hors ligne</h2><div class="sub">Téléchargement des sons dans la tablette…</div>'+
+      '<div class="big" style="font-size:min(16vh,12vw)">'+dl.done+' / '+dl.total+'</div><div class="bar"><i style="width:'+(100*dl.done/dl.total)+'%"></i></div>'+
+      '<p class="note">Gardez l’appli ouverte et la tablette connectée jusqu’à la fin.</p>';
+  } else if(ovMode==='dlEnd' && dlRes){
+    const r=dlRes, all=!r.miss.length;
+    c.innerHTML='<h2>'+(all?'✓ Prêt pour jouer hors ligne':'⚠️ '+r.miss.length+' son(s) introuvable(s) sur le site')+'</h2>'+
+      '<div class="sub">'+r.ok+' son(s) gardé(s) dans la tablette'+(all?' : l’appli fonctionne maintenant sans Internet.':'')+'</div>'+
+      (all?'':'<p class="note">Manquants : '+r.miss.map(id=>esc(SLOT[id].label)).join(', ')+'.<br>Ils ne sont pas (encore) en ligne. Vous pouvez aussi les importer depuis la tablette avec « 📂 Importer ».</p>')+
+      '<div class="row">'+(all?'':'<button class="btn" data-act="import">📂 Importer</button>')+'<button class="btn prim" data-act="close">OK</button></div>';
+  }
+}
 function paintMissing(){
   const miss=SLOTS.filter(s=>players[s.id]&&players[s.id].ok===false);
   $('missBar').hidden=!miss.length;
@@ -706,6 +749,7 @@ document.addEventListener('click',e=>{
         S.game=newGame(); S.game.swapped=sw; save(); closeOv(); render(); }
       break;
     case 'import': $('fileMulti').click(); break;
+    case 'prepare': prepareOffline(); break;
     case 'sheet': histOpen=null; ovMode='sheet'; openOv(); break;
     case 'copyRes': { const cur=g.phase==='play'&&(g.score[0]||g.score[1])?g.score:null; copyText(resultText(S.settings.names,g.sets,cur,'')); } break;
     case 'histOpen': histOpen = histOpen===+id ? null : +id; paintOverlay(); break;

@@ -21,6 +21,11 @@ Application pour tablette (format paysage) : l'arbitre note le score et lance l'
 
 Ensuite l'appli et les sons fonctionnent **sans Internet** (gymnase sans réseau). Le match en cours est gardé même si l'appli est fermée. Quand l'appli est mise à jour, la nouvelle version arrive toute seule à la prochaine ouverture avec Internet (les sons importés sont conservés).
 
+## Mode hors ligne en un bouton
+
+Bouton **⬇️ Préparer le mode hors ligne** (bandeau jaune ou Réglages) : l'appli télécharge elle-même tous les sons du dossier `sons/` du site et les garde dans la tablette. Les sons déjà présents (importés ou choisis à la main) sont conservés.
+Pour que ce bouton trouve les sons, les fichiers MP3 doivent être dans le dossier `sons/` du dépôt, avec les noms attendus (`ace.mp3`, `tm-song-2.mp3`, `set-jump.mp3`…).
+
 ## Sons
 
 Les fichiers sont dans `sons/` (noms attendus dans `SLOTS`, en haut du script de `index.html`).
