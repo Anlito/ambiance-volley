@@ -9,6 +9,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Volley">
 <title>Ambiance Volley</title>
 <style>
 :root{
@@ -36,6 +38,8 @@ button:disabled{opacity:.35;cursor:default}
 .chip b.w0{color:var(--c0)} .chip b.w1{color:var(--c1)}
 .tbtn{background:var(--panel2);border-radius:12px;padding:10px 14px;font-weight:700;font-size:15px;white-space:nowrap}
 .tbtn:active{transform:scale(.96)}
+.tbtn[hidden]{display:none}
+#bInstall{background:var(--ok);color:#06210f}
 
 /* Zone principale */
 .main{display:grid;grid-template-columns:1fr minmax(260px,30%) 1fr;gap:12px;padding:12px;min-height:0}
@@ -142,6 +146,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:15p
       <div class="setnum" id="setnum"></div>
       <div class="hist" id="hist"></div>
     </div>
+    <button class="tbtn" id="bInstall" hidden>📲 Installer</button>
     <button class="tbtn" id="bMusic">🎵 Musique</button>
     <button class="tbtn" id="bSettings">⚙️ Réglages</button>
     <button class="tbtn" id="bFull" title="Plein écran">⛶</button>
@@ -498,6 +503,8 @@ function paintSettings(c){
     <label class="chk"><input type="checkbox" data-set="autoClap" ${st.autoClap?'checked':''}> Lancer les applaudissements automatiquement à chaque balle de set / de match</label>
     <label class="chk"><input type="checkbox" data-set="autoSwap" ${st.autoSwap?'checked':''}> Changer les équipes de côté à chaque set (et à 8 points dans le 5e set)</label>
     <label class="f">Volume général <input type="range" min="0" max="1" step="0.05" data-set="volume" value="${st.volume}"></label>
+    <h3>Installation et hors ligne</h3>
+    <p class="note" id="offline"></p>
     <h3>Sons</h3>
     <p class="note">✓ = son prêt, ✗ = fichier manquant. Bouton « Importer des sons » : choisissez plusieurs fichiers d'un coup, ils sont rangés automatiquement d'après leur nom (ace, block, tsunami, jump…) et gardés sur cette tablette, même sans Internet. « Changer » remplace un son par un autre fichier.</p>
     <div class="row" style="justify-content:flex-start">
@@ -508,7 +515,17 @@ function paintSettings(c){
   paintStatus();
 }
 const KIND_TXT={fx:'Effet',sys:'Signal',tm:'Temps mort',set:'Entre sets'};
+function paintOffline(){
+  const el=$('offline'); if(!el) return;
+  const miss=SLOTS.filter(s=>players[s.id]&&players[s.id].ok===false).length;
+  const sw=!!(navigator.serviceWorker&&navigator.serviceWorker.controller);
+  const inst=matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches||navigator.standalone;
+  el.innerHTML=(sw?'✓ Appli gardée dans la tablette : elle s’ouvre sans Internet.':'… Appli pas encore gardée pour le hors ligne : rechargez la page une fois avec Internet.')
+    +'<br>'+(miss?'✗ '+miss+' son(s) manquant(s) : importez-les ci-dessous (ils seront aussi gardés hors ligne).':'✓ Tous les sons sont prêts hors ligne.')
+    +'<br>'+(inst?'✓ Appli installée.':(deferredInstall?'Bouton « 📲 Installer » en haut de l’écran.':'Pour l’installer : menu du navigateur ⋮ → « Installer l’application » ou « Ajouter à l’écran d’accueil » (sur iPad : bouton Partager → « Sur l’écran d’accueil »).'));
+}
 function paintStatus(){
+  paintOffline();
   if(ovMode==='settings' && $('slist')){
     $('slist').innerHTML=SLOTS.map(s=>{ const p=player(s.id);
       return `<div class="srow"><span class="st">${p.ok===true?'✓':p.ok===false?'✗':'…'}</span>
@@ -594,6 +611,12 @@ $('bStop').onclick=()=>stopAll();
 $('bFull').onclick=()=>{ const d=document; if(d.fullscreenElement) d.exitFullscreen(); else (d.documentElement.requestFullscreen||d.documentElement.webkitRequestFullscreen||(()=>{})).call(d.documentElement); };
 $('ov').addEventListener('click',e=>{ if(e.target.id==='ov' && (ovMode==='settings'||ovMode==='music')){ closeOv(); render(); } });
 
+/* Installation sur la tablette */
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredInstall=e; $('bInstall').hidden=false; paintOffline(); });
+window.addEventListener('appinstalled',()=>{ deferredInstall=null; $('bInstall').hidden=true; toast('Appli installée ✓'); });
+$('bInstall').onclick=async()=>{ if(!deferredInstall) return; deferredInstall.prompt(); await deferredInstall.userChoice.catch(()=>{}); deferredInstall=null; $('bInstall').hidden=true; };
+
 /* Écran toujours allumé */
 let lock=null;
 async function keepAwake(){ try{ if('wakeLock' in navigator && !lock){ lock=await navigator.wakeLock.request('screen'); lock.addEventListener('release',()=>lock=null);} }catch(e){} }
@@ -611,7 +634,11 @@ let toastT; function toast(h){ const t=$('toast'); t.innerHTML=h; t.classList.ad
   SLOTS.forEach(s=>player(s.id));       // précharge
   render(); paintNow();
   if(G().phase!=='play') openInterval();
-  if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+    navigator.serviceWorker.addEventListener('controllerchange',paintOffline);
+  }
+  if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});   // évite que la tablette efface les sons importés
 })();
 </script>
 </body>

@@ -8,6 +8,17 @@ Application pour tablette (format paysage) : l'arbitre note le score et lance l'
 - **Effets** : Ace, Super attaque, Monster block, Sauvetage, Too hot to handle, Discussion / challenge, Applaudissements (le bouton clignote sur balle de set ou de match). Retoucher un effet en cours l'arrête ; la musique baisse pendant un effet.
 - Le match est sauvegardé sur la tablette (pas de perte si la page se recharge), l'écran reste allumé.
 
+## Installer sur la tablette
+
+1. Avec Internet, ouvrir https://anlito.github.io/ambiance-volley/ dans Chrome (Android) ou Safari (iPad).
+2. Installer l'appli :
+   - Android : bouton vert **📲 Installer** en haut de l'écran (ou menu ⋮ → « Installer l'application » / « Ajouter à l'écran d'accueil ») ;
+   - iPad : bouton Partager → « Sur l'écran d'accueil ».
+3. Ouvrir l'appli depuis son icône, puis **⚙️ Réglages → Importer des sons** et choisir les 15 fichiers MP3 d'un coup.
+4. Vérifier dans Réglages, rubrique « Installation et hors ligne » : les trois lignes doivent être cochées ✓.
+
+Ensuite l'appli et les sons fonctionnent **sans Internet** (gymnase sans réseau). Le match en cours est gardé même si l'appli est fermée. Quand l'appli est mise à jour, la nouvelle version arrive toute seule à la prochaine ouverture avec Internet (les sons importés sont conservés).
+
 ## Sons
 
 Les fichiers sont dans `sons/` (noms attendus dans `SLOTS`, en haut du script de `index.html`).
