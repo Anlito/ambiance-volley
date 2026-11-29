@@ -147,6 +147,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:15p
       <div class="hist" id="hist"></div>
     </div>
     <button class="tbtn" id="bInstall" hidden>📲 Installer</button>
+    <button class="tbtn" data-act="swap" title="Échanger les côtés des équipes à l’écran">⇄ Côtés</button>
     <button class="tbtn" id="bMusic">🎵 Musique</button>
     <button class="tbtn" id="bSettings">⚙️ Réglages</button>
     <button class="tbtn" id="bFull" title="Plein écran">⛶</button>
@@ -580,7 +581,7 @@ document.addEventListener('click',e=>{
     case 'nextSet': nextSet(); break;
     case 'undo': undoLast(); break;
     case 'close': closeOv(); render(); break;
-    case 'swap': g.swapped=!g.swapped; save(); render(); break;
+    case 'swap': g.swapped=!g.swapped; save(); render(); toast('⇄ Les équipes ont changé de côté'); break;
     case 'first': g.firstServe=1-g.firstServe; if(!g.sets.length && !g.score[0] && !g.score[1]) g.serve=g.firstServe; save(); render(); paintOverlay(); break;
     case 'newGame':
       if(confirm('Commencer un nouveau match ? Le score actuel sera effacé.')){
