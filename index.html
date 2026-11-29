@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b1220">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Ambiance Volley</title>
+<style>
+:root{
+  --bg:#0b1220; --panel:#131c2e; --panel2:#1a2540; --line:#26324d;
+  --txt:#eef2fa; --mut:#94a3c0; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444;
+  --c0:#3b82f6; --c1:#f97316;
+  --r:18px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;
+  user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
+button:disabled{opacity:.35;cursor:default}
+.app{height:100dvh;display:grid;grid-template-rows:auto 1fr;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+
+/* Barre du haut */
+.top{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.brand{font-weight:800;font-size:18px;white-space:nowrap}
+.setinfo{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;min-width:0}
+.setnum{font-weight:800;font-size:20px;letter-spacing:.04em;white-space:nowrap}
+.setnum small{font-weight:600;color:var(--mut);font-size:14px;margin-left:6px}
+.hist{display:flex;gap:6px;overflow:hidden}
+.chip{background:var(--panel2);border-radius:999px;padding:4px 10px;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip b.w0{color:var(--c0)} .chip b.w1{color:var(--c1)}
+.tbtn{background:var(--panel2);border-radius:12px;padding:10px 14px;font-weight:700;font-size:15px;white-space:nowrap}
+.tbtn:active{transform:scale(.96)}
+
+/* Zone principale */
+.main{display:grid;grid-template-columns:1fr minmax(260px,30%) 1fr;gap:12px;padding:12px;min-height:0}
+.team{--c:var(--c0);display:flex;flex-direction:column;gap:10px;min-height:0;background:var(--panel);
+  border-radius:var(--r);padding:12px;border-top:6px solid var(--c)}
+.team[data-t="1"]{--c:var(--c1)}
+.thead{display:flex;align-items:center;gap:10px;min-height:44px}
+.tname{flex:1;font-weight:800;font-size:clamp(18px,2.6vw,28px);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 0}
+.serve{font-size:26px;opacity:0;transition:opacity .2s}
+.serve.on{opacity:1}
+.setpips{display:flex;gap:6px}
+.pip{width:16px;height:16px;border-radius:50%;border:2px solid var(--c)}
+.pip.on{background:var(--c)}
+.score{flex:1;min-height:0;border-radius:14px;background:color-mix(in srgb,var(--c) 14%,var(--panel2));
+  display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.score:active{background:color-mix(in srgb,var(--c) 30%,var(--panel2))}
+.score .n{font-size:min(30vh,15vw);font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.score .plus{position:absolute;bottom:10px;right:14px;font-size:15px;color:var(--mut);font-weight:700}
+.score.bump .n{animation:bump .35s ease}
+@keyframes bump{40%{transform:scale(1.15)}}
+.badge{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--warn);color:#111;
+  font-weight:900;font-size:15px;letter-spacing:.08em;padding:6px 14px;border-radius:999px;white-space:nowrap;
+  animation:pulse 1s infinite alternate}
+.badge.match{background:var(--bad);color:#fff}
+@keyframes pulse{to{transform:translateX(-50%) scale(1.08)}}
+.tfoot{display:grid;grid-template-columns:auto 1fr;gap:10px}
+.minus{background:var(--panel2);border-radius:14px;padding:14px 18px;font-size:20px;font-weight:800}
+.tmo{background:var(--panel2);border-radius:14px;padding:10px 14px;font-weight:800;font-size:17px;
+  display:flex;align-items:center;justify-content:center;gap:12px;border:2px solid var(--c)}
+.tmo .dots{display:flex;gap:6px}
+.tmo .dots i{width:14px;height:14px;border-radius:50%;background:var(--c)}
+.tmo .dots i.used{background:transparent;border:2px solid var(--mut)}
+.minus:active,.tmo:active:not(:disabled){transform:scale(.97)}
+
+/* Pupitre son */
+.pad{display:flex;flex-direction:column;gap:10px;min-height:0}
+.fxgrid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:10px;min-height:0}
+.fx{background:var(--panel);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;font-weight:800;font-size:clamp(13px,1.5vw,17px);border:2px solid transparent;position:relative;overflow:hidden;text-align:center;padding:4px}
+.fx .ic{font-size:clamp(24px,3.6vw,40px);line-height:1.1}
+.fx:active{transform:scale(.96)}
+.fx.playing{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--panel))}
+.fx.hot{border-color:var(--warn);animation:glow .8s infinite alternate}
+@keyframes glow{to{background:color-mix(in srgb,var(--warn) 25%,var(--panel))}}
+.fx.missing{opacity:.45}
+.fx.wide{grid-column:span 2}
+.stopall{background:var(--bad);border-radius:14px;padding:12px;font-weight:800;font-size:16px}
+.nowplay{font-size:13px;color:var(--mut);text-align:center;min-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Superpositions */
+.ov{position:fixed;inset:0;background:rgba(5,9,18,.92);display:none;align-items:center;justify-content:center;z-index:10;padding:20px}
+.ov.on{display:flex}
+.card{background:var(--panel);border-radius:24px;padding:24px 28px;width:min(900px,100%);max-height:100%;overflow:auto;
+  display:flex;flex-direction:column;gap:16px;align-items:center;text-align:center}
+.card h2{margin:0;font-size:clamp(22px,3vw,34px)}
+.card .sub{color:var(--mut);font-size:17px;margin-top:-8px}
+.big{font-size:min(28vh,18vw);font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.big.end{color:var(--warn)}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.btn{background:var(--panel2);border-radius:14px;padding:14px 20px;font-weight:800;font-size:17px}
+.btn.prim{background:var(--ok);color:#06210f}
+.btn.dang{background:var(--bad)}
+.btn.on{outline:3px solid var(--ok)}
+.btn:active{transform:scale(.97)}
+.bar{width:100%;height:10px;background:var(--panel2);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--warn);transition:width .2s linear}
+.final{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+
+/* Réglages */
+.card.set{align-items:stretch;text-align:left;width:min(1000px,100%)}
+.card.set h3{margin:6px 0 0;font-size:17px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:15px}
+.f input[type=text],.f input[type=number]{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:12px;font:inherit;font-size:17px;user-select:text}
+.inl{display:flex;gap:8px;align-items:center}
+.inl input[type=color]{width:52px;height:46px;border:0;background:none;padding:0}
+.chk{display:flex;gap:10px;align-items:center;font-size:16px;padding:6px 0}
+.chk input{width:22px;height:22px}
+.slist{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.srow{display:flex;align-items:center;gap:8px;background:var(--panel2);border-radius:10px;padding:8px 10px;font-size:14px}
+.srow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow .st{width:18px;text-align:center}
+.srow button{background:var(--panel);border-radius:8px;padding:6px 10px;font-size:13px;font-weight:700}
+.note{color:var(--mut);font-size:14px;line-height:1.4}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#111;font-weight:800;
+  padding:14px 22px;border-radius:14px;font-size:18px;z-index:20;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}
+.toast.on{opacity:1}
+
+@media (orientation:portrait){
+  .main{grid-template-columns:1fr 1fr;grid-template-rows:1fr auto}
+  .pad{grid-column:1/-1;order:9!important}
+  .fxgrid{grid-template-columns:repeat(4,1fr);grid-auto-rows:80px}
+  .fx.wide{grid-column:auto}
+  .brand{display:none}
+}
+@media (max-height:560px){ .top{padding:6px 10px} .tbtn{padding:8px 10px} }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">🏐 Ambiance Volley</div>
+    <div class="setinfo">
+      <div class="setnum" id="setnum"></div>
+      <div class="hist" id="hist"></div>
+    </div>
+    <button class="tbtn" id="bMusic">🎵 Musique</button>
+    <button class="tbtn" id="bSettings">⚙️ Réglages</button>
+    <button class="tbtn" id="bFull" title="Plein écran">⛶</button>
+  </header>
+
+  <main class="main" id="main">
+    <section class="team" data-t="0" id="t0"></section>
+    <section class="pad" id="pad">
+      <div class="fxgrid" id="fxgrid"></div>
+      <div class="nowplay" id="nowplay"></div>
+      <button class="stopall" id="bStop">⏹ Couper tous les sons</button>
+    </section>
+    <section class="team" data-t="1" id="t1"></section>
+  </main>
+</div>
+
+<div class="ov" id="ov"><div class="card" id="card"></div></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="fileMulti" accept="audio/*" multiple hidden>
+<input type="file" id="fileOne" accept="audio/*" hidden>
+
+<script>
+'use strict';
+/* ============ Sons ============ */
+const SLOTS = [
+  {id:'ace',       kind:'fx',  label:'Ace',              icon:'🎯', file:'ace.mp3',            kw:['ace']},
+  {id:'attaque',   kind:'fx',  label:'Super attaque',    icon:'💥', file:'super-attaque.mp3',  kw:['super attaque','super-attaque','attaque']},
+  {id:'block',     kind:'fx',  label:'Monster block',    icon:'🧱', file:'monster-block.mp3',  kw:['block','contre']},
+  {id:'sauvetage', kind:'fx',  label:'Sauvetage Superman',icon:'🦸', file:'sauvetage.mp3',     kw:['sauvetage','superman']},
+  {id:'fireball',  kind:'fx',  label:'Too hot to handle', icon:'🔥', file:'fireball.mp3',      kw:['fireball','too hot','too-hot']},
+  {id:'challenge', kind:'fx',  label:'Discussion / challenge',icon:'🧐', file:'challenge.mp3', kw:['challenge','discussion','faute']},
+  {id:'clapping',  kind:'fx',  label:'Balle de set / match',icon:'👏', file:'clapping.mp3',    kw:['clapping','balle de set','balle de match']},
+  {id:'buzzer',    kind:'sys', label:'Buzzer',            icon:'📣', file:'buzzer.mp3',        kw:['buzzer']},
+  {id:'tm1', kind:'tm',  label:'I Gotta Feeling',   file:'tm-i-gotta-feeling.mp3',   kw:['gotta feeling']},
+  {id:'tm2', kind:'tm',  label:'Song 2',            file:'tm-song-2.mp3',            kw:['song 2','song-2']},
+  {id:'tm3', kind:'tm',  label:'Tsunami',           file:'tm-tsunami.mp3',           kw:['tsunami']},
+  {id:'set1', kind:'set', label:'Jump',             file:'set-jump.mp3',             kw:['jump']},
+  {id:'set2', kind:'set', label:'Kernkraft 400',    file:'set-kernkraft-400.mp3',    kw:['kernkraft','zombie']},
+  {id:'set3', kind:'set', label:'Seven Nation Army',file:'set-seven-nation-army.mp3',kw:['seven']},
+  {id:'set4', kind:'set', label:'Freed from Desire',file:'set-freed-from-desire.mp3',kw:['freed','desire']},
+];
+const SLOT = Object.fromEntries(SLOTS.map(s=>[s.id,s]));
+const ofKind = k => SLOTS.filter(s=>s.kind===k).map(s=>s.id);
+
+/* Sons importés : stockés dans le navigateur (IndexedDB) */
+const DB = {
+  db:null,
+  open(){ return new Promise(res=>{ try{ const r=indexedDB.open('ambiance-volley',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('sons');
+    r.onsuccess=()=>{this.db=r.result;res()}; r.onerror=()=>res(); }catch(e){res()} }); },
+  tx(mode){ return this.db.transaction('sons',mode).objectStore('sons'); },
+  all(){ return new Promise(res=>{ if(!this.db) return res({}); const out={}; const c=this.tx('readonly').openCursor();
+    c.onsuccess=()=>{const cur=c.result; if(cur){out[cur.key]=cur.value;cur.continue()} else res(out)}; c.onerror=()=>res(out); }); },
+  put(k,v){ return new Promise(res=>{ if(!this.db) return res(); const r=this.tx('readwrite').put(v,k); r.onsuccess=r.onerror=()=>res(); }); },
+  clear(){ return new Promise(res=>{ if(!this.db) return res(); const r=this.tx('readwrite').clear(); r.onsuccess=r.onerror=()=>res(); }); },
+};
+let custom = {};   // id -> {blob,name,url}
+const labelOf = id => custom[id] ? custom[id].name : SLOT[id].label;
+
+/* Moteur audio : un lecteur par son, volume réglé par Web Audio (fonctionne aussi sur iPad) */
+let ctx=null;
+try{ if(location.protocol!=='file:') ctx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){}
+const players={};
+let curFx=null, curMusic=null;
+
+function wake(){ if(ctx && ctx.state==='suspended') ctx.resume(); }
+function urlFor(id){ return custom[id] ? custom[id].url : 'sons/'+SLOT[id].file; }
+function player(id){
+  if(players[id]) return players[id];
+  const el=new Audio(); el.preload = SLOT[id].kind==='fx'||SLOT[id].kind==='sys' ? 'auto':'metadata';
+  const p={id,el,base:1,ok:null,kind:SLOT[id].kind,fadeT:null};
+  el.addEventListener('loadedmetadata',()=>{p.ok=true;paintStatus()});
+  el.addEventListener('error',()=>{p.ok=false;paintStatus()});
+  el.addEventListener('ended',()=>onEnded(p));
+  if(ctx){ try{ const src=ctx.createMediaElementSource(el); p.g=ctx.createGain(); src.connect(p.g); p.g.connect(ctx.destination);}catch(e){} }
+  el.src=urlFor(id);
+  players[id]=p; apply(p); return p;
+}
+function dropPlayer(id){ const p=players[id]; if(!p) return; stopP(p); p.el.removeAttribute('src'); p.el.load(); if(p.g) p.g.disconnect(); delete players[id]; }
+function apply(p){
+  const duck = (p.kind==='tm'||p.kind==='set') && curFx ? .3 : 1;
+  const v = Math.max(0,Math.min(1,p.base*duck*S.settings.volume));
+  if(p.g){ p.g.gain.value=v; p.el.volume=1; } else p.el.volume=v;
+}
+function applyMusic(){ if(curMusic) apply(curMusic); }
+function playP(id,base=1){
+  wake(); const p=player(id); clearInterval(p.fadeT); p.base=base; apply(p);
+  try{ p.el.currentTime=0; }catch(e){}
+  const pr=p.el.play(); if(pr) pr.catch(()=>{ if(p.ok===false) toast('Son introuvable : '+labelOf(id)+'<br><small>Réglages → Sons</small>'); });
+  return p;
+}
+function stopP(p){ if(!p) return; clearInterval(p.fadeT); p.el.pause(); try{p.el.currentTime=0}catch(e){} }
+function fade(p,to,ms,then){
+  if(!p) return; clearInterval(p.fadeT); const from=p.base, t0=performance.now();
+  p.fadeT=setInterval(()=>{ const k=Math.min(1,(performance.now()-t0)/ms); p.base=from+(to-from)*k; apply(p);
+    if(k>=1){ clearInterval(p.fadeT); then&&then(); } },40);
+}
+function onEnded(p){
+  if(curFx===p){ curFx=null; applyMusic(); paintFx(); }
+  if(curMusic===p){
+    if(p.kind==='set'){ const l=ofKind('set'); playMusic(l[(l.indexOf(p.id)+1)%l.length]); }   // enchaîne la suivante
+    else { curMusic=null; paintNow(); }
+  }
+}
+function playFx(id){
+  wake();
+  if(curFx && curFx.id===id && !curFx.el.paused){ const p=curFx; curFx=null; fade(p,0,250,()=>stopP(p)); applyMusic(); paintFx(); return; }
+  if(curFx) stopP(curFx);
+  curFx=playP(id); applyMusic(); paintFx();
+}
+function stopFx(){ if(curFx){ stopP(curFx); curFx=null; applyMusic(); paintFx(); } }
+function playMusic(id){
+  if(curMusic && curMusic.id!==id) stopP(curMusic);
+  curMusic=playP(id); S.lastSet = SLOT[id].kind==='set' ? id : S.lastSet; paintNow(); paintOverlay();
+}
+function stopMusic(ms=1500){
+  const p=curMusic; curMusic=null; paintNow(); paintOverlay();
+  if(!p) return; if(ms<=0) stopP(p); else fade(p,0,ms,()=>stopP(p));
+}
+function stopAll(){ stopFx(); stopMusic(400); }
+
+/* ============ État du match ============ */
+const KEY='ambiance-volley-v1';
+const DEF_SETTINGS={names:['Équipe A','Équipe B'],colors:['#3b82f6','#f97316'],tmDur:30,interDur:180,
+  autoSetMusic:true,autoClap:false,autoSwap:true,volume:1};
+function newGame(){ return {score:[0,0],sets:[],tm:[0,0],serve:0,firstServe:0,swapped:false,phase:'play',side8:false,tmIdx:0}; }
+let S;
+try{ S=JSON.parse(localStorage.getItem(KEY)); }catch(e){}
+if(!S||!S.game) S={game:newGame(),settings:{}};
+S.settings={...DEF_SETTINGS,...S.settings};
+const G=()=>S.game;
+const save=()=>{ try{ localStorage.setItem(KEY,JSON.stringify({game:S.game,settings:S.settings,lastSet:S.lastSet})); }catch(e){} };
+const undo=[];
+const snap=()=>{ undo.push(JSON.stringify(S.game)); if(undo.length>300) undo.shift(); };
+
+const setNo = ()=> G().phase==='play' ? G().sets.length+1 : G().sets.length;
+const target = n => n===5 ? 15 : 25;
+const setsWon = t => G().sets.filter(s=>s.w===t).length;
+function pointState(t){   // 'set' | 'match' | null
+  const g=G(); if(g.phase!=='play') return null;
+  const a=g.score[t], b=g.score[1-t];
+  if(a+1>=target(setNo()) && a+1-b>=2) return setsWon(t)===2?'match':'set';
+  return null;
+}
+
+let lastTap=[0,0];
+function addPoint(t){
+  const g=G(); if(g.phase!=='play') return;
+  const now=Date.now(); if(now-lastTap[t]<500) return; lastTap[t]=now;     // évite le double appui
+  const before=[pointState(0),pointState(1)];
+  snap(); g.score[t]++; g.serve=t;
+  const n=setNo(), a=g.score[t], b=g.score[1-t];
+  if(a>=target(n) && a-b>=2){ endSet(t); return; }
+  if(n===5 && !g.side8 && Math.max(...g.score)===8){ g.side8=true; if(S.settings.autoSwap) g.swapped=!g.swapped; toast('🔄 Changement de côté (8 points)'); }
+  save(); render(); bump(t);
+  if(S.settings.autoClap){ for(const i of [0,1]) if(pointState(i) && !before[i]) { playFx('clapping'); break; } }
+}
+function removePoint(t){
+  const g=G(); if(g.phase!=='play' || g.score[t]===0) return;
+  snap(); g.score[t]--; save(); render();
+}
+function endSet(w){
+  const g=G(); g.sets.push({s:[...g.score],w});
+  g.phase = setsWon(w)===3 ? 'end' : 'interval';
+  stopFx(); save(); render();
+  openInterval();
+  if(S.settings.autoSetMusic) playMusic(nextSetTrack());
+}
+function nextSet(){
+  const g=G(); stopMusic(1500); clearInterval(interT);
+  g.score=[0,0]; g.tm=[0,0]; g.side8=false; g.phase='play';
+  g.serve = g.sets.length%2===0 ? g.firstServe : 1-g.firstServe;
+  if(S.settings.autoSwap) g.swapped=!g.swapped;
+  save(); closeOv(); render();
+  toast('Set '+setNo()+(setNo()===5?' — set décisif en 15 points':'')+(S.settings.autoSwap?'<br><small>Les équipes ont changé de côté</small>':''));
+}
+function undoLast(){
+  if(!undo.length) return;
+  const wasPlay=G().phase==='play';
+  S.game=JSON.parse(undo.pop()); save();
+  if(!wasPlay && G().phase==='play'){ stopMusic(800); clearInterval(interT); closeOv(); }
+  render();
+}
+function nextSetTrack(){
+  const l=ofKind('set'); const i=l.indexOf(S.lastSet); return l[(i+1)%l.length];
+}
+
+/* ============ Temps mort ============ */
+let tmo=null;
+function startTimeout(t){
+  const g=G(); if(g.phase!=='play' || g.tm[t]>=2) return;
+  snap(); g.tm[t]++; save(); render();
+  stopFx(); stopMusic(300);
+  const l=ofKind('tm'); const track=l[g.tmIdx%l.length]; g.tmIdx++; save();
+  const dur=S.settings.tmDur*1000;
+  tmo={t,end:Date.now()+dur,dur,faded:false,done:false};
+  playP('buzzer');
+  tmo.mt=setTimeout(()=>{ if(tmo && !tmo.done) playMusic(track); },900);
+  tmo.it=setInterval(tickTimeout,100);
+  ovMode='tmo'; openOv(); tickTimeout();
+}
+function tickTimeout(){
+  if(!tmo || tmo.done) return;
+  const rem=tmo.end-Date.now();
+  if(rem<=3000 && !tmo.faded && curMusic){ tmo.faded=true; fade(curMusic,0,Math.max(300,rem-300)); }
+  if(rem<=0){ finishTimeout(true); return; }
+  const n=document.getElementById('tmoN'), b=document.getElementById('tmoBar');
+  if(n){ n.textContent=Math.ceil(rem/1000); n.classList.toggle('end',rem<=5000); }
+  if(b) b.style.width=(100*rem/tmo.dur)+'%';
+}
+function finishTimeout(buzz){
+  if(!tmo) return; tmo.done=true; clearInterval(tmo.it); clearTimeout(tmo.mt);
+  stopMusic(buzz?150:600);
+  if(buzz){ playP('buzzer'); }
+  const n=document.getElementById('tmoN'); if(n){ n.textContent='GO'; n.classList.add('end'); }
+  setTimeout(()=>{ tmo=null; if(ovMode==='tmo') closeOv(); }, buzz?1300:0);
+}
+function cancelTimeout(){
+  if(!tmo) return; const t=tmo.t; tmo.done=true; clearInterval(tmo.it); clearTimeout(tmo.mt);
+  tmo=null; stopMusic(400); G().tm[t]=Math.max(0,G().tm[t]-1); G().tmIdx=Math.max(0,G().tmIdx-1); save(); closeOv(); render();
+  toast('Temps mort annulé');
+}
+function switchTimeoutTrack(id){ if(!tmo||tmo.done) return; clearTimeout(tmo.mt); tmo.faded=false; playMusic(id); }
+
+/* ============ Affichage ============ */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function render(){
+  const g=G(), st=S.settings;
+  document.documentElement.style.setProperty('--c0',st.colors[0]);
+  document.documentElement.style.setProperty('--c1',st.colors[1]);
+  const n=setNo();
+  $('setnum').innerHTML = g.phase==='end' ? 'MATCH TERMINÉ' : 'SET '+n+'<small>en '+target(n)+' pts</small>';
+  $('hist').innerHTML = g.sets.map((s,i)=>`<span class="chip">S${i+1} <b class="${s.w===0?'w0':''}">${s.s[0]}</b>–<b class="${s.w===1?'w1':''}">${s.s[1]}</b></span>`).join('');
+  for(const t of [0,1]){
+    const ps=pointState(t), won=setsWon(t), left=2-g.tm[t];
+    $('t'+t).style.order = (g.swapped ? 1-t : t)===0 ? 1 : 3;
+    $('t'+t).innerHTML = `
+      <div class="thead">
+        <button class="tname" data-act="serve" data-t="${t}" title="Toucher pour donner le service">${esc(st.names[t])}</button>
+        <span class="serve ${g.serve===t?'on':''}">🏐</span>
+        <div class="setpips">${[0,1,2].map(i=>`<i class="pip ${i<won?'on':''}"></i>`).join('')}</div>
+      </div>
+      <button class="score" data-act="plus" data-t="${t}">
+        ${ps?`<span class="badge ${ps==='match'?'match':''}">BALLE DE ${ps==='match'?'MATCH':'SET'}</span>`:''}
+        <span class="n">${g.score[t]}</span><span class="plus">toucher = +1</span>
+      </button>
+      <div class="tfoot">
+        <button class="minus" data-act="minus" data-t="${t}" ${g.score[t]&&g.phase==='play'?'':'disabled'}>−1</button>
+        <button class="tmo" data-act="tmo" data-t="${t}" ${left>0&&g.phase==='play'?'':'disabled'}>
+          ⏱ Temps mort <span class="dots">${[0,1].map(i=>`<i class="${i<g.tm[t]?'used':''}"></i>`).join('')}</span>
+        </button>
+      </div>`;
+  }
+  $('pad').style.order=2;
+  paintFx();
+}
+function bump(t){ const el=$('t'+t).querySelector('.score'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+function paintFx(){
+  const hot = pointState(0)||pointState(1);
+  $('fxgrid').innerHTML = ofKind('fx').map(id=>{
+    const p=players[id]; const cls=['fx'];
+    if(curFx && curFx.id===id) cls.push('playing');
+    if(id==='clapping'){ cls.push('wide'); if(hot && !(curFx&&curFx.id===id)) cls.push('hot'); }
+    if(p && p.ok===false) cls.push('missing');
+    return `<button class="${cls.join(' ')}" data-act="fx" data-id="${id}"><span class="ic">${SLOT[id].icon}</span>${esc(labelOf(id))}</button>`;
+  }).join('');
+}
+function paintNow(){ $('nowplay').textContent = curMusic ? '🎵 '+labelOf(curMusic.id) : ''; }
+
+/* --- Superposition --- */
+let ovMode=null, interT=null, interEnd=0, interDone=false;
+function openOv(){ $('ov').classList.add('on'); paintOverlay(); }
+function closeOv(){ ovMode=null; $('ov').classList.remove('on'); }
+function openInterval(){
+  ovMode = G().phase==='end' ? 'end' : 'inter';
+  clearInterval(interT); interDone=false;
+  if(ovMode==='inter' && S.settings.interDur>0){
+    interEnd=Date.now()+S.settings.interDur*1000;
+    interT=setInterval(tickInter,250);
+  }
+  openOv(); tickInter();
+}
+function tickInter(){
+  if(ovMode!=='inter' || !S.settings.interDur) return;
+  const rem=interEnd-Date.now(), el=$('interN');
+  if(rem<=0){ if(interDone) return; interDone=true; clearInterval(interT); if(el) el.textContent='0:00';
+    stopMusic(2500); setTimeout(()=>playP('buzzer'),2500); return; }
+  const s=Math.ceil(rem/1000); if(el) el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+}
+const trackBtns = kinds => kinds.flatMap(ofKind).map(id=>`<button class="btn ${curMusic&&curMusic.id===id?'on':''}" data-act="music" data-id="${id}">${curMusic&&curMusic.id===id?'🔊':'▶'} ${esc(labelOf(id))}</button>`).join('');
+function paintOverlay(){
+  if(!ovMode) return;
+  const g=G(), st=S.settings, c=$('card'); c.className='card';
+  if(ovMode==='tmo' && tmo){
+    c.innerHTML=`<h2 style="color:var(--c${tmo.t})">⏱ Temps mort — ${esc(st.names[tmo.t])}</h2>
+      <div class="sub">${esc(st.names[0])} ${g.score[0]} – ${g.score[1]} ${esc(st.names[1])}</div>
+      <div class="big" id="tmoN">${st.tmDur}</div>
+      <div class="bar"><i id="tmoBar" style="width:100%"></i></div>
+      <div class="row">${trackBtns(['tm'])}</div>
+      <div class="row">
+        <button class="btn prim" data-act="tmoEnd">⏭ Reprendre le jeu (buzzer)</button>
+        <button class="btn" data-act="tmoCancel">↶ Annuler (erreur)</button>
+      </div>`;
+    tickTimeout();
+  } else if(ovMode==='inter' || ovMode==='end'){
+    const last=g.sets[g.sets.length-1], w=last?last.w:0, end=ovMode==='end';
+    c.innerHTML=`<h2 style="color:var(--c${w})">${end?'🏆 '+esc(st.names[w])+' gagne le match !':'Set '+g.sets.length+' pour '+esc(st.names[w])}</h2>
+      <div class="sub">${esc(st.names[0])} <b>${setsWon(0)}</b> set${setsWon(0)>1?'s':''} – <b>${setsWon(1)}</b> set${setsWon(1)>1?'s':''} ${esc(st.names[1])}</div>
+      <div class="final">${g.sets.map((s,i)=>`<span class="chip">S${i+1} <b class="${s.w===0?'w0':''}">${s.s[0]}</b>–<b class="${s.w===1?'w1':''}">${s.s[1]}</b></span>`).join('')}</div>
+      ${!end && st.interDur>0?`<div class="big" id="interN" style="font-size:min(18vh,12vw)"></div>`:''}
+      <div class="row">${trackBtns(['set'])}</div>
+      <div class="row">
+        ${curMusic?`<button class="btn" data-act="musicStop">⏹ Couper la musique</button>`:''}
+        ${end?`<button class="btn prim" data-act="newGame">🔁 Nouveau match</button>`
+             :`<button class="btn prim" data-act="nextSet">▶ Commencer le set ${g.sets.length+1}${g.sets.length===4?' (15 pts)':''}</button>`}
+        <button class="btn" data-act="undo">↶ Annuler le dernier point</button>
+      </div>`;
+    tickInter();
+  } else if(ovMode==='music'){
+    c.innerHTML=`<h2>🎵 Musique</h2>
+      <div class="sub">Échauffement, présentation des équipes…</div>
+      <h3 style="margin:0">Entre les sets</h3><div class="row">${trackBtns(['set'])}</div>
+      <h3 style="margin:0">Temps morts</h3><div class="row">${trackBtns(['tm'])}</div>
+      <div class="row">
+        <button class="btn" data-act="buzzer">📣 Buzzer</button>
+        ${curMusic?`<button class="btn dang" data-act="musicStop">⏹ Couper (fondu)</button>`:''}
+        <button class="btn prim" data-act="close">Fermer</button>
+      </div>`;
+  } else if(ovMode==='settings'){
+    paintSettings(c);
+  }
+}
+
+/* --- Réglages --- */
+function paintSettings(c){
+  const st=S.settings; c.className='card set';
+  c.innerHTML=`<div class="inl" style="justify-content:space-between"><h2>⚙️ Réglages</h2><button class="btn prim" data-act="close">Fermer</button></div>
+    <h3>Équipes</h3>
+    <div class="grid2">${[0,1].map(t=>`<label class="f">Équipe ${t+1}
+      <span class="inl"><input type="text" data-set="name" data-t="${t}" value="${esc(st.names[t])}" maxlength="24" style="flex:1">
+      <input type="color" data-set="color" data-t="${t}" value="${st.colors[t]}"></span></label>`).join('')}</div>
+    <div class="row" style="justify-content:flex-start">
+      <button class="btn" data-act="swap">🔄 Échanger les côtés</button>
+      <button class="btn" data-act="first">🏐 Premier service : ${esc(st.names[G().firstServe])}</button>
+      <button class="btn dang" data-act="newGame">🔁 Nouveau match</button>
+    </div>
+    <h3>Déroulement</h3>
+    <div class="grid2">
+      <label class="f">Durée d'un temps mort (secondes)<input type="number" min="10" max="120" data-set="tmDur" value="${st.tmDur}"></label>
+      <label class="f">Pause entre les sets (secondes, 0 = pas de minuteur)<input type="number" min="0" max="900" data-set="interDur" value="${st.interDur}"></label>
+    </div>
+    <label class="chk"><input type="checkbox" data-set="autoSetMusic" ${st.autoSetMusic?'checked':''}> Lancer la musique automatiquement à la fin d'un set</label>
+    <label class="chk"><input type="checkbox" data-set="autoClap" ${st.autoClap?'checked':''}> Lancer les applaudissements automatiquement à chaque balle de set / de match</label>
+    <label class="chk"><input type="checkbox" data-set="autoSwap" ${st.autoSwap?'checked':''}> Changer les équipes de côté à chaque set (et à 8 points dans le 5e set)</label>
+    <label class="f">Volume général <input type="range" min="0" max="1" step="0.05" data-set="volume" value="${st.volume}"></label>
+    <h3>Sons</h3>
+    <p class="note">✓ = son prêt, ✗ = fichier manquant. Bouton « Importer des sons » : choisissez plusieurs fichiers d'un coup, ils sont rangés automatiquement d'après leur nom (ace, block, tsunami, jump…) et gardés sur cette tablette, même sans Internet. « Changer » remplace un son par un autre fichier.</p>
+    <div class="row" style="justify-content:flex-start">
+      <button class="btn prim" data-act="import">📂 Importer des sons</button>
+      <button class="btn" data-act="resetSounds">Revenir aux sons d'origine</button>
+    </div>
+    <div class="slist" id="slist"></div>`;
+  paintStatus();
+}
+const KIND_TXT={fx:'Effet',sys:'Signal',tm:'Temps mort',set:'Entre sets'};
+function paintStatus(){
+  if(ovMode==='settings' && $('slist')){
+    $('slist').innerHTML=SLOTS.map(s=>{ const p=player(s.id);
+      return `<div class="srow"><span class="st">${p.ok===true?'✓':p.ok===false?'✗':'…'}</span>
+        <span class="nm"><b>${KIND_TXT[s.kind]}</b> · ${esc(labelOf(s.id))}</span>
+        <button data-act="test" data-id="${s.id}">▶</button><button data-act="pick" data-id="${s.id}">Changer</button></div>`; }).join('');
+  }
+  if(!ovMode || ovMode==='settings') paintFx();
+}
+
+/* Import de fichiers */
+let pickFor=null;
+async function storeSound(id,file){
+  const name=file.name.replace(/\.[^.]+$/,'');
+  await DB.put(id,{blob:file,name});
+  if(custom[id]) URL.revokeObjectURL(custom[id].url);
+  custom[id]={blob:file,name,url:URL.createObjectURL(file)};
+  dropPlayer(id); player(id);
+}
+$('fileMulti').addEventListener('change',async e=>{
+  const files=[...e.target.files]; let n=0; const miss=[];
+  for(const f of files){
+    const low=f.name.toLowerCase();
+    // on cherche d'abord les mots-clés les plus longs (ex. « super attaque » avant « ace »)
+    const cands=SLOTS.flatMap(s=>s.kw.map(k=>({s,k}))).sort((a,b)=>b.k.length-a.k.length);
+    const hit=cands.find(c=>new RegExp('(^|[^a-z])'+c.k.replace(/[-]/g,'\\-')+'([^a-z]|$)').test(low));
+    if(hit){ await storeSound(hit.s.id,f); n++; } else miss.push(f.name);
+  }
+  e.target.value=''; paintStatus();
+  toast(n+' son(s) importé(s)'+(miss.length?'<br><small>Non reconnus : '+esc(miss.join(', '))+' → utilisez « Changer »</small>':''));
+});
+$('fileOne').addEventListener('change',async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f||!pickFor) return;
+  await storeSound(pickFor,f); paintStatus(); paintFx(); toast('Son remplacé : '+esc(f.name));
+});
+
+/* ============ Événements ============ */
+document.addEventListener('click',e=>{
+  wake(); keepAwake();
+  const b=e.target.closest('[data-act]'); if(!b) return;
+  const t=+b.dataset.t, id=b.dataset.id, g=G();
+  switch(b.dataset.act){
+    case 'plus': addPoint(t); break;
+    case 'minus': removePoint(t); break;
+    case 'serve': if(g.phase==='play'){ g.serve=t; save(); render(); } break;
+    case 'tmo': startTimeout(t); break;
+    case 'fx': playFx(id); break;
+    case 'tmoEnd': finishTimeout(true); break;
+    case 'tmoCancel': cancelTimeout(); break;
+    case 'music': if(ovMode==='tmo') switchTimeoutTrack(id); else if(curMusic&&curMusic.id===id) stopMusic(); else playMusic(id); break;
+    case 'musicStop': stopMusic(); break;
+    case 'buzzer': playP('buzzer'); break;
+    case 'nextSet': nextSet(); break;
+    case 'undo': undoLast(); break;
+    case 'close': closeOv(); render(); break;
+    case 'swap': g.swapped=!g.swapped; save(); render(); break;
+    case 'first': g.firstServe=1-g.firstServe; if(!g.sets.length && !g.score[0] && !g.score[1]) g.serve=g.firstServe; save(); render(); paintOverlay(); break;
+    case 'newGame':
+      if(confirm('Commencer un nouveau match ? Le score actuel sera effacé.')){
+        stopAll(); clearInterval(interT); undo.length=0; const sw=g.swapped;
+        S.game=newGame(); S.game.swapped=sw; save(); closeOv(); render(); }
+      break;
+    case 'import': $('fileMulti').click(); break;
+    case 'pick': pickFor=id; $('fileOne').click(); break;
+    case 'test': if(SLOT[id].kind==='fx') playFx(id); else if(SLOT[id].kind==='sys') playP(id); else if(curMusic&&curMusic.id===id) stopMusic(300); else playMusic(id); break;
+    case 'resetSounds':
+      if(confirm('Effacer les sons importés et revenir aux sons d\'origine ?')){
+        DB.clear().then(()=>{ for(const k in custom){ URL.revokeObjectURL(custom[k].url); dropPlayer(k); } custom={}; paintStatus(); }); }
+      break;
+  }
+});
+document.addEventListener('input',e=>{
+  const el=e.target, k=el.dataset.set; if(!k) return; const st=S.settings;
+  if(k==='name') st.names[+el.dataset.t]=el.value||('Équipe '+(+el.dataset.t+1));
+  else if(k==='color') st.colors[+el.dataset.t]=el.value;
+  else if(el.type==='checkbox') st[k]=el.checked;
+  else if(k==='volume'){ st.volume=+el.value; Object.values(players).forEach(apply); }
+  else { const v=parseInt(el.value,10); if(!isNaN(v)) st[k]=v; }
+  save(); render();
+});
+$('bSettings').onclick=()=>{ ovMode='settings'; openOv(); };
+$('bMusic').onclick=()=>{ if(G().phase!=='play'){ openInterval(); return; } ovMode='music'; openOv(); };
+$('bStop').onclick=()=>stopAll();
+$('bFull').onclick=()=>{ const d=document; if(d.fullscreenElement) d.exitFullscreen(); else (d.documentElement.requestFullscreen||d.documentElement.webkitRequestFullscreen||(()=>{})).call(d.documentElement); };
+$('ov').addEventListener('click',e=>{ if(e.target.id==='ov' && (ovMode==='settings'||ovMode==='music')){ closeOv(); render(); } });
+
+/* Écran toujours allumé */
+let lock=null;
+async function keepAwake(){ try{ if('wakeLock' in navigator && !lock){ lock=await navigator.wakeLock.request('screen'); lock.addEventListener('release',()=>lock=null);} }catch(e){} }
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') keepAwake(); });
+
+let toastT; function toast(h){ const t=$('toast'); t.innerHTML=h; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'),2600); }
+
+/* ============ Démarrage ============ */
+(async()=>{
+  S.lastSet = S.lastSet || null;
+  try{ const saved=JSON.parse(localStorage.getItem(KEY)); if(saved&&saved.lastSet) S.lastSet=saved.lastSet; }catch(e){}
+  await DB.open();
+  const stored=await DB.all();
+  for(const k in stored) if(SLOT[k]) custom[k]={...stored[k],url:URL.createObjectURL(stored[k].blob)};
+  SLOTS.forEach(s=>player(s.id));       // précharge
+  render(); paintNow();
+  if(G().phase!=='play') openInterval();
+  if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+</script>
+</body>
+</html>

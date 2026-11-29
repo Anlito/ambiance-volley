@@ -1,0 +1,18 @@
+# Ambiance Volley
+
+Application pour tablette (format paysage) : l'arbitre note le score et lance l'ambiance sonore d'un match de volley.
+
+- **Score** : toucher le grand chiffre = +1 (le service passe à cette équipe), « −1 » pour corriger. Sets de 25 points avec 2 points d'écart, 5e set en 15 points, match en 3 sets gagnants. Badges « Balle de set / Balle de match ».
+- **Temps morts** : 2 par équipe et par set. Buzzer, musique (rotation entre les 3 titres), compte à rebours de 30 s, fondu de la musique sur les 3 dernières secondes, buzzer de reprise. « Annuler » rend le temps mort à l'équipe.
+- **Entre les sets** : musique lancée automatiquement, minuteur de 3 min (buzzer à la fin), « Annuler le dernier point » si le point de fin de set était une erreur.
+- **Effets** : Ace, Super attaque, Monster block, Sauvetage, Too hot to handle, Discussion / challenge, Applaudissements (le bouton clignote sur balle de set ou de match). Retoucher un effet en cours l'arrête ; la musique baisse pendant un effet.
+- Le match est sauvegardé sur la tablette (pas de perte si la page se recharge), l'écran reste allumé.
+
+## Sons
+
+Les fichiers sont dans `sons/` (noms attendus dans `SLOTS`, en haut du script de `index.html`).
+Sans ce dossier (par exemple si l'appli est en ligne sans les MP3), **Réglages → Importer des sons** : on choisit tous les fichiers d'un coup, ils sont reconnus d'après leur nom et gardés dans la tablette.
+
+## Tester sur l'ordinateur
+
+Servir le dossier avec un petit serveur local (le son ne passe pas en ouvrant `index.html` directement depuis le disque sur certains navigateurs).
