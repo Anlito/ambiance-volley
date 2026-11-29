@@ -6,6 +6,7 @@ Application pour tablette (format paysage) : l'arbitre note le score et lance l'
 - **Temps morts** : 2 par équipe et par set. Buzzer, musique (rotation entre les 3 titres), compte à rebours de 30 s, fondu de la musique sur les 3 dernières secondes, buzzer de reprise. « Annuler » rend le temps mort à l'équipe.
 - **Entre les sets** : musique lancée automatiquement, minuteur de 3 min (buzzer à la fin), « Annuler le dernier point » si le point de fin de set était une erreur.
 - **Effets** : Ace, Super attaque, Monster block, Sauvetage, Too hot to handle, Discussion / challenge, Applaudissements (le bouton clignote sur balle de set ou de match). Retoucher un effet en cours l'arrête ; la musique baisse pendant un effet.
+- **Feuille de match** : bouton « 📋 Match » : points de chaque set et sets gagnés par équipe, bouton « Copier le résultat ». Chaque match terminé est gardé dans l'historique de la tablette (date, durée, détail des sets) ; un match abandonné par « Nouveau match » y est noté « interrompu ».
 - **Côtés** : bouton « ⇄ Côtés » en haut pour échanger les équipes à l'écran (changement automatique à chaque set et à 8 points du 5e set, réglable).
 - Le match est sauvegardé sur la tablette (pas de perte si la page se recharge), l'écran reste allumé.
 

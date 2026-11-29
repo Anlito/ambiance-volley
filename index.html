@@ -51,6 +51,21 @@ button:disabled{opacity:.35;cursor:default}
 .serve{font-size:26px;opacity:0;transition:opacity .2s}
 .serve.on{opacity:1}
 .setpips{display:flex;gap:6px}
+.won{display:flex;flex-direction:column;align-items:center;background:var(--c);color:#fff;border-radius:10px;padding:2px 10px;line-height:1.05;min-width:52px}
+.won b{font-size:26px;font-weight:900}
+.won small{font-size:11px;font-weight:800;letter-spacing:.08em;opacity:.9}
+table.sheet{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:clamp(15px,1.8vw,20px)}
+table.sheet th,table.sheet td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:center}
+table.sheet th{color:var(--mut);font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+table.sheet td.nm{text-align:left;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+table.sheet td.win{font-weight:900;color:var(--ok)}
+table.sheet td.cur{font-style:italic;color:var(--warn)}
+table.sheet td.tot{font-size:1.4em;font-weight:900}
+.hlist{display:flex;flex-direction:column;gap:8px;width:100%}
+.hitem{display:flex;align-items:center;gap:10px;background:var(--panel2);border-radius:10px;padding:10px 12px;text-align:left;font-size:15px}
+.hitem .tx{flex:1;min-width:0}
+.hitem .dt{color:var(--mut);font-size:13px}
+.hitem button{background:var(--panel);border-radius:8px;padding:8px 10px;font-weight:700}
 .pip{width:16px;height:16px;border-radius:50%;border:2px solid var(--c)}
 .pip.on{background:var(--c)}
 .score{flex:1;min-height:0;border-radius:14px;background:color-mix(in srgb,var(--c) 14%,var(--panel2));
@@ -155,6 +170,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:15p
       <div class="hist" id="hist"></div>
     </div>
     <button class="tbtn" id="bInstall" hidden>📲 Installer</button>
+    <button class="tbtn" data-act="sheet">📋 Match</button>
     <button class="tbtn" data-act="swap" title="Échanger les côtés des équipes à l’écran">⇄ Côtés</button>
     <button class="tbtn" id="bMusic">🎵 Musique</button>
     <button class="tbtn" id="bSettings">⚙️ Réglages</button>
@@ -289,6 +305,15 @@ if(!S||!S.game) S={game:newGame(),settings:{}};
 S.settings={...DEF_SETTINGS,...S.settings};
 const G=()=>S.game;
 const save=()=>{ try{ localStorage.setItem(KEY,JSON.stringify({game:S.game,settings:S.settings,lastSet:S.lastSet})); }catch(e){} };
+const HKEY='ambiance-volley-historique';
+let HIST=[]; try{ HIST=JSON.parse(localStorage.getItem(HKEY))||[]; }catch(e){}
+const saveHist=()=>{ try{ localStorage.setItem(HKEY,JSON.stringify(HIST)); }catch(e){} };
+function archive(g,status){            // garde le match dans l'historique (remplace s'il y est déjà)
+  if(!g.start) return;
+  const rec={id:g.start,start:g.start,end:Date.now(),names:[...S.settings.names],sets:g.sets.map(x=>({s:[...x.s],w:x.w})),
+    cur:g.phase==='play'&&(g.score[0]||g.score[1])?[...g.score]:null,status};
+  HIST=HIST.filter(h=>h.id!==rec.id); HIST.unshift(rec); if(HIST.length>100) HIST.length=100; saveHist();
+}
 const undo=[];
 const snap=()=>{ undo.push(JSON.stringify(S.game)); if(undo.length>300) undo.shift(); };
 
@@ -307,7 +332,7 @@ function addPoint(t){
   const g=G(); if(g.phase!=='play') return;
   const now=Date.now(); if(now-lastTap[t]<500) return; lastTap[t]=now;     // évite le double appui
   const before=[pointState(0),pointState(1)];
-  snap(); g.score[t]++; g.serve=t;
+  snap(); if(!g.start) g.start=Date.now(); g.score[t]++; g.serve=t;
   const n=setNo(), a=g.score[t], b=g.score[1-t];
   if(a>=target(n) && a-b>=2){ endSet(t); return; }
   if(n===5 && !g.side8 && Math.max(...g.score)===8){ g.side8=true; if(S.settings.autoSwap) g.swapped=!g.swapped; toast('🔄 Changement de côté (8 points)'); }
@@ -321,6 +346,7 @@ function removePoint(t){
 function endSet(w){
   const g=G(); g.sets.push({s:[...g.score],w});
   g.phase = setsWon(w)===3 ? 'end' : 'interval';
+  if(g.phase==='end') archive(g,'fini');
   stopFx(); save(); render();
   openInterval();
   if(S.settings.autoSetMusic) playMusic(nextSetTrack());
@@ -335,8 +361,9 @@ function nextSet(){
 }
 function undoLast(){
   if(!undo.length) return;
-  const wasPlay=G().phase==='play';
+  const wasPlay=G().phase==='play', wasEnd=G().phase==='end', id=G().start;
   S.game=JSON.parse(undo.pop()); save();
+  if(wasEnd && G().phase!=='end'){ HIST=HIST.filter(h=>h.id!==id); saveHist(); }   // victoire annulée
   if(!wasPlay && G().phase==='play'){ stopMusic(800); clearInterval(interT); closeOv(); }
   render();
 }
@@ -398,7 +425,7 @@ function render(){
       <div class="thead">
         <button class="tname" data-act="serve" data-t="${t}" title="Toucher pour donner le service">${esc(st.names[t])}</button>
         <span class="serve ${g.serve===t?'on':''}">🏐</span>
-        <div class="setpips">${[0,1,2].map(i=>`<i class="pip ${i<won?'on':''}"></i>`).join('')}</div>
+        <div class="won" title="Sets gagnés"><b>${won}</b><small>SET${won>1?'S':''}</small></div>
       </div>
       <button class="score" data-act="plus" data-t="${t}">
         ${ps?`<span class="badge ${ps==='match'?'match':''}">BALLE DE ${ps==='match'?'MATCH':'SET'}</span>`:''}
@@ -422,7 +449,7 @@ function paintFx(){
     if(curFx && curFx.id===id) cls.push('playing');
     if(id==='clapping'){ cls.push('wide'); if(hot && !(curFx&&curFx.id===id)) cls.push('hot'); }
     if(p && p.ok===false) cls.push('missing');
-    return `<button class="${cls.join(' ')}" data-act="fx" data-id="${id}"><span class="ic">${SLOT[id].icon}</span>${esc(labelOf(id))}</button>`;
+    return `<button class="${cls.join(' ')}" data-act="fx" data-id="${id}"><span class="ic">${SLOT[id].icon}</span>${esc(SLOT[id].label)}</button>`;
   }).join('');
 }
 function paintNow(){ $('nowplay').textContent = curMusic ? '🎵 '+labelOf(curMusic.id) : ''; }
@@ -474,6 +501,7 @@ function paintOverlay(){
         ${end?`<button class="btn prim" data-act="newGame">🔁 Nouveau match</button>`
              :`<button class="btn prim" data-act="nextSet">▶ Commencer le set ${g.sets.length+1}${g.sets.length===4?' (15 pts)':''}</button>`}
         <button class="btn" data-act="undo">↶ Annuler le dernier point</button>
+        <button class="btn" data-act="sheet">📋 Feuille de match</button>
       </div>`;
     tickInter();
   } else if(ovMode==='music'){
@@ -488,9 +516,52 @@ function paintOverlay(){
       </div>`;
   } else if(ovMode==='settings'){
     paintSettings(c);
+  } else if(ovMode==='sheet'){
+    paintSheet(c);
   } else if(ovMode==='assign'){
     paintAssign(c);
   }
+}
+
+/* --- Feuille de match et historique --- */
+const fmtDate=t=>new Date(t).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})+' à '+new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+const fmtDur=ms=>{ const m=Math.round(ms/60000); return m<60? m+' min' : Math.floor(m/60)+' h '+String(m%60).padStart(2,'0'); };
+function sheetTable(names,sets,cur){
+  const n=Math.max(sets.length+(cur?1:0),3), won=t=>sets.filter(x=>x.w===t).length;
+  const head='<tr><th style="text-align:left">Équipe</th>'+Array.from({length:n},(_,i)=>'<th>Set '+(i+1)+'</th>').join('')+'<th>Sets</th></tr>';
+  const row=t=>'<tr><td class="nm" style="color:var(--c'+t+')">'+esc(names[t])+'</td>'+Array.from({length:n},(_,i)=>{
+      if(i<sets.length) return '<td class="'+(sets[i].w===t?'win':'')+'">'+sets[i].s[t]+'</td>';
+      if(cur && i===sets.length) return '<td class="cur">'+cur[t]+'</td>';
+      return '<td style="color:var(--mut)">–</td>'; }).join('')+'<td class="tot">'+won(t)+'</td></tr>';
+  return '<table class="sheet">'+head+row(0)+row(1)+'</table>';
+}
+function resultText(names,sets,cur,status){
+  const w0=sets.filter(x=>x.w===0).length, w1=sets.filter(x=>x.w===1).length;
+  return names[0]+' '+w0+' – '+w1+' '+names[1]+(sets.length?' ('+sets.map(x=>x.s[0]+'-'+x.s[1]).join(', ')+(cur?', '+cur[0]+'-'+cur[1]+' en cours':'')+')':'')+(status==='interrompu'?' — interrompu':'');
+}
+let histOpen=null;
+function paintSheet(c){
+  const g=G(), st=S.settings, cur=g.phase==='play'&&(g.score[0]||g.score[1]||g.sets.length)?g.score:null;
+  const w0=setsWon(0), w1=setsWon(1);
+  const title = g.phase==='end' ? '🏆 '+esc(st.names[w0===3?0:1])+' gagne '+Math.max(w0,w1)+' sets à '+Math.min(w0,w1)
+              : g.start ? 'Match en cours — '+(g.phase==='play'?'set '+setNo():'pause après le set '+g.sets.length) : 'Le match n’a pas commencé';
+  c.className='card set';
+  c.innerHTML='<div class="inl" style="justify-content:space-between"><h2>📋 Feuille de match</h2><button class="btn prim" data-act="close">Fermer</button></div>'+
+    '<div class="sub" style="margin-top:0">'+title+(g.start?' · début '+fmtDate(g.start)+' · '+fmtDur((g.phase==='end'&&HIST[0]&&HIST[0].id===g.start?HIST[0].end:Date.now())-g.start):'')+'</div>'+
+    sheetTable(st.names,g.sets,cur)+
+    '<div class="row" style="justify-content:flex-start"><button class="btn" data-act="copyRes">📋 Copier le résultat</button></div>'+
+    '<h3>Matchs précédents ('+HIST.length+')</h3>'+
+    (HIST.length?'<div class="hlist">'+HIST.map((h,i)=>{
+      const w0=h.sets.filter(x=>x.w===0).length, w1=h.sets.filter(x=>x.w===1).length;
+      return '<div class="hitem"><div class="tx"><b>'+esc(h.names[0])+' '+w0+' – '+w1+' '+esc(h.names[1])+'</b>'+(h.status==='interrompu'?' <span style="color:var(--warn)">(interrompu)</span>':'')+
+        '<div class="dt">'+fmtDate(h.start)+' · '+fmtDur(h.end-h.start)+' · '+(h.sets.map(x=>x.s[0]+'-'+x.s[1]).join(', ')||'aucun set terminé')+(h.cur?', '+h.cur[0]+'-'+h.cur[1]+' en cours':'')+'</div>'+
+        (histOpen===i?'<div style="margin-top:8px">'+sheetTable(h.names,h.sets,h.cur)+'</div>':'')+'</div>'+
+        '<button data-act="histOpen" data-id="'+i+'">'+(histOpen===i?'Fermer':'Détail')+'</button><button data-act="histCopy" data-id="'+i+'">Copier</button><button data-act="histDel" data-id="'+i+'">🗑</button></div>';
+    }).join('')+'</div>':'<p class="note">Les matchs terminés sont gardés ici automatiquement, sur cette tablette.</p>');
+}
+function copyText(t){
+  const done=()=>toast('Résultat copié ✓<br><small>'+esc(t)+'</small>');
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done,()=>prompt('Copier le résultat :',t)); else prompt('Copier le résultat :',t);
 }
 
 /* --- Réglages --- */
@@ -625,15 +696,21 @@ document.addEventListener('click',e=>{
     case 'buzzer': playP('buzzer'); break;
     case 'nextSet': nextSet(); break;
     case 'undo': undoLast(); break;
-    case 'close': closeOv(); render(); break;
+    case 'close': if(ovMode==='sheet' && g.phase!=='play'){ ovMode=g.phase==='end'?'end':'inter'; openOv(); break; } closeOv(); render(); break;
     case 'swap': g.swapped=!g.swapped; save(); render(); toast('⇄ Les équipes ont changé de côté'); break;
     case 'first': g.firstServe=1-g.firstServe; if(!g.sets.length && !g.score[0] && !g.score[1]) g.serve=g.firstServe; save(); render(); paintOverlay(); break;
     case 'newGame':
-      if(confirm('Commencer un nouveau match ? Le score actuel sera effacé.')){
+      if(confirm('Commencer un nouveau match ?'+(g.phase==='end'?'':' Le match en cours sera gardé dans l’historique comme « interrompu ».'))){
+        if(g.phase!=='end' && g.start) archive(g,'interrompu');
         stopAll(); clearInterval(interT); undo.length=0; const sw=g.swapped;
         S.game=newGame(); S.game.swapped=sw; save(); closeOv(); render(); }
       break;
     case 'import': $('fileMulti').click(); break;
+    case 'sheet': histOpen=null; ovMode='sheet'; openOv(); break;
+    case 'copyRes': { const cur=g.phase==='play'&&(g.score[0]||g.score[1])?g.score:null; copyText(resultText(S.settings.names,g.sets,cur,'')); } break;
+    case 'histOpen': histOpen = histOpen===+id ? null : +id; paintOverlay(); break;
+    case 'histCopy': { const h=HIST[+id]; copyText(resultText(h.names,h.sets,h.cur,h.status)); } break;
+    case 'histDel': if(confirm('Supprimer ce match de l’historique ?')){ HIST.splice(+id,1); saveHist(); histOpen=null; paintOverlay(); } break;
     case 'openSounds': ovMode='settings'; openOv(); setTimeout(()=>{ const l=$('slist'); if(l) l.scrollIntoView({block:'start'}); },50); break;
     case 'assignSave': savePending(); break;
     case 'assignCancel': pending=[]; ovMode='settings'; openOv(); break;
