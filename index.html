@@ -25,7 +25,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
   user-select:none;-webkit-user-select:none;touch-action:manipulation}
 button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
 button:disabled{opacity:.35;cursor:default}
-.app{height:100dvh;display:grid;grid-template-rows:auto 1fr;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+.app{height:100dvh;display:grid;grid-template-rows:auto auto 1fr;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 
 /* Barre du haut */
 .top{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}
@@ -124,6 +124,14 @@ label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:15p
 .srow .st{width:18px;text-align:center}
 .srow button{background:var(--panel);border-radius:8px;padding:6px 10px;font-size:13px;font-weight:700}
 .note{color:var(--mut);font-size:14px;line-height:1.4}
+.missing-bar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#3b2a07;color:#fde68a;font-weight:700;flex-wrap:wrap}
+.missing-bar[hidden]{display:none}
+.missing-bar span{flex:1;min-width:200px}
+.missing-bar .btn{padding:10px 14px;font-size:15px}
+.assign{display:flex;flex-direction:column;gap:8px;width:100%}
+.arow{display:grid;grid-template-columns:1fr minmax(200px,45%);gap:10px;align-items:center;background:var(--panel2);border-radius:10px;padding:8px 12px;text-align:left}
+.arow .fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.arow select{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;font-size:15px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#111;font-weight:800;
   padding:14px 22px;border-radius:14px;font-size:18px;z-index:20;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}
 .toast.on{opacity:1}
@@ -153,6 +161,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:15p
     <button class="tbtn" id="bFull" title="Plein écran">⛶</button>
   </header>
 
+  <div class="missing-bar" id="missBar" hidden><span id="missTxt"></span><button class="btn prim" data-act="import">📂 Importer les sons</button><button class="btn" data-act="openSounds">Voir la liste</button></div>
   <main class="main" id="main">
     <section class="team" data-t="0" id="t0"></section>
     <section class="pad" id="pad">
@@ -166,8 +175,8 @@ label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:15p
 
 <div class="ov" id="ov"><div class="card" id="card"></div></div>
 <div class="toast" id="toast"></div>
-<input type="file" id="fileMulti" accept="audio/*" multiple hidden>
-<input type="file" id="fileOne" accept="audio/*" hidden>
+<input type="file" id="fileMulti" accept=".mp3,.m4a,.aac,.wav,.ogg,.opus,audio/*" multiple hidden>
+<input type="file" id="fileOne" accept=".mp3,.m4a,.aac,.wav,.ogg,.opus,audio/*" hidden>
 
 <script>
 'use strict';
@@ -479,6 +488,8 @@ function paintOverlay(){
       </div>`;
   } else if(ovMode==='settings'){
     paintSettings(c);
+  } else if(ovMode==='assign'){
+    paintAssign(c);
   }
 }
 
@@ -507,7 +518,7 @@ function paintSettings(c){
     <h3>Installation et hors ligne</h3>
     <p class="note" id="offline"></p>
     <h3>Sons</h3>
-    <p class="note">✓ = son prêt, ✗ = fichier manquant. Bouton « Importer des sons » : choisissez plusieurs fichiers d'un coup, ils sont rangés automatiquement d'après leur nom (ace, block, tsunami, jump…) et gardés sur cette tablette, même sans Internet. « Changer » remplace un son par un autre fichier.</p>
+    <p class="note">✓ = son prêt, ✗ = fichier manquant. Bouton « Importer des sons » : choisissez plusieurs fichiers d'un coup, l’appli propose de les ranger d’après leur nom (ace, block, tsunami, jump…) et vous corrigez si besoin avant d’enregistrer. Ils sont gardés sur cette tablette, même sans Internet. Astuce Android : choisir les fichiers depuis « Téléchargements » ou « Fichiers » plutôt que depuis « Audio », pour garder leur vrai nom. « Changer » remplace un son par un autre fichier.</p>
     <div class="row" style="justify-content:flex-start">
       <button class="btn prim" data-act="import">📂 Importer des sons</button>
       <button class="btn" data-act="resetSounds">Revenir aux sons d'origine</button>
@@ -526,7 +537,7 @@ function paintOffline(){
     +'<br>'+(inst?'✓ Appli installée.':(deferredInstall?'Bouton « 📲 Installer » en haut de l’écran.':'Pour l’installer : menu du navigateur ⋮ → « Installer l’application » ou « Ajouter à l’écran d’accueil » (sur iPad : bouton Partager → « Sur l’écran d’accueil »).'));
 }
 function paintStatus(){
-  paintOffline();
+  paintOffline(); paintMissing();
   if(ovMode==='settings' && $('slist')){
     $('slist').innerHTML=SLOTS.map(s=>{ const p=player(s.id);
       return `<div class="srow"><span class="st">${p.ok===true?'✓':p.ok===false?'✗':'…'}</span>
@@ -539,24 +550,58 @@ function paintStatus(){
 /* Import de fichiers */
 let pickFor=null;
 async function storeSound(id,file){
-  const name=file.name.replace(/\.[^.]+$/,'');
-  await DB.put(id,{blob:file,name});
+  const name=file.name.replace(/\.[^.]+$/,'')||SLOT[id].label;
+  const blob=new Blob([await file.arrayBuffer()],{type:file.type||'audio/mpeg'});
+  await DB.put(id,{blob,name});
   if(custom[id]) URL.revokeObjectURL(custom[id].url);
-  custom[id]={blob:file,name,url:URL.createObjectURL(file)};
+  custom[id]={blob,name,url:URL.createObjectURL(blob)};
   dropPlayer(id); player(id);
 }
-$('fileMulti').addEventListener('change',async e=>{
-  const files=[...e.target.files]; let n=0; const miss=[];
-  for(const f of files){
-    const low=f.name.toLowerCase();
-    // on cherche d'abord les mots-clés les plus longs (ex. « super attaque » avant « ace »)
-    const cands=SLOTS.flatMap(s=>s.kw.map(k=>({s,k}))).sort((a,b)=>b.k.length-a.k.length);
-    const hit=cands.find(c=>new RegExp('(^|[^a-z])'+c.k.replace(/[-]/g,'\\-')+'([^a-z]|$)').test(low));
-    if(hit){ await storeSound(hit.s.id,f); n++; } else miss.push(f.name);
-  }
-  e.target.value=''; paintStatus();
-  toast(n+' son(s) importé(s)'+(miss.length?'<br><small>Non reconnus : '+esc(miss.join(', '))+' → utilisez « Changer »</small>':''));
+function guessSlot(fileName){
+  const low=fileName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  // on cherche d'abord les mots-clés les plus longs (ex. « super attaque » avant « ace »)
+  const cands=SLOTS.flatMap(s=>s.kw.map(k=>({s,k}))).sort((a,b)=>b.k.length-a.k.length);
+  const hit=cands.find(c=>new RegExp('(^|[^a-z0-9])'+c.k.replace(/[-]/g,'\\-')+'([^a-z0-9]|$)').test(low));
+  return hit?hit.s.id:'';
+}
+let pending=[];   // fichiers choisis à ranger : {file, slot}
+function slotOptions(sel){
+  const groups={fx:'Effets',sys:'Signal',tm:'Musiques de temps mort',set:'Musiques entre les sets'};
+  return '<option value="">— ne pas utiliser —</option>'+Object.keys(groups).map(k=>'<optgroup label="'+groups[k]+'">'+
+    SLOTS.filter(s=>s.kind===k).map(s=>'<option value="'+s.id+'"'+(s.id===sel?' selected':'')+'>'+esc(SLOT[s.id].label)+'</option>').join('')+'</optgroup>').join('');
+}
+function paintAssign(c){
+  const unknown=pending.filter(p=>!p.slot).length;
+  c.innerHTML='<h2>📂 Ranger les sons</h2>'+
+    '<div class="sub">'+pending.length+' fichier(s) choisi(s)'+(unknown?' · '+unknown+' à ranger à la main (nom non reconnu)':' · tous reconnus')+'</div>'+
+    '<div class="assign">'+pending.map((p,i)=>'<div class="arow"><span class="fn">'+(p.slot?'✓ ':'❓ ')+esc(p.file.name)+'</span><select data-assign="'+i+'">'+slotOptions(p.slot)+'</select></div>').join('')+'</div>'+
+    '<div class="row"><button class="btn prim" data-act="assignSave">✓ Enregistrer dans la tablette</button><button class="btn" data-act="assignCancel">Annuler</button></div>';
+}
+async function savePending(){
+  const list=pending.filter(p=>p.slot); pending=[];
+  const c=$('card'); c.innerHTML='<h2>Enregistrement…</h2><div class="sub">Les sons sont copiés dans la tablette.</div>';
+  let n=0; for(const p of list){ try{ await storeSound(p.slot,p.file); n++; }catch(err){ toast('Impossible d’enregistrer '+esc(p.file.name)); } }
+  ovMode='settings'; openOv(); paintMissing();
+  toast(n+' son(s) enregistré(s) ✓');
+}
+$('fileMulti').addEventListener('change',e=>{
+  const files=[...e.target.files]; e.target.value=''; if(!files.length) return;
+  const used=new Set();
+  pending=files.map(f=>{ let g=guessSlot(f.name); if(used.has(g)) g=''; if(g) used.add(g); return {file:f,slot:g}; });
+  ovMode='assign'; openOv();
 });
+document.addEventListener('change',e=>{
+  const i=e.target.dataset.assign; if(i===undefined) return;
+  pending[+i].slot=e.target.value;
+  // un même son ne reçoit qu'un fichier : on libère l'autre
+  if(e.target.value) pending.forEach((p,j)=>{ if(j!==+i && p.slot===e.target.value) p.slot=''; });
+  paintAssign($('card'));
+});
+function paintMissing(){
+  const miss=SLOTS.filter(s=>players[s.id]&&players[s.id].ok===false);
+  $('missBar').hidden=!miss.length;
+  if(miss.length) $('missTxt').textContent='🔇 '+(miss.length===SLOTS.length?'Aucun son dans cette tablette':miss.length+' son(s) manquant(s)')+' : importez les fichiers MP3 une fois, ils resteront dans la tablette (même hors ligne).';
+}
 $('fileOne').addEventListener('change',async e=>{
   const f=e.target.files[0]; e.target.value=''; if(!f||!pickFor) return;
   await storeSound(pickFor,f); paintStatus(); paintFx(); toast('Son remplacé : '+esc(f.name));
@@ -589,6 +634,9 @@ document.addEventListener('click',e=>{
         S.game=newGame(); S.game.swapped=sw; save(); closeOv(); render(); }
       break;
     case 'import': $('fileMulti').click(); break;
+    case 'openSounds': ovMode='settings'; openOv(); setTimeout(()=>{ const l=$('slist'); if(l) l.scrollIntoView({block:'start'}); },50); break;
+    case 'assignSave': savePending(); break;
+    case 'assignCancel': pending=[]; ovMode='settings'; openOv(); break;
     case 'pick': pickFor=id; $('fileOne').click(); break;
     case 'test': if(SLOT[id].kind==='fx') playFx(id); else if(SLOT[id].kind==='sys') playP(id); else if(curMusic&&curMusic.id===id) stopMusic(300); else playMusic(id); break;
     case 'resetSounds':

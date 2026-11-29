@@ -1,6 +1,6 @@
 // Hors ligne : l'appli est gardée dans la tablette dès la première ouverture.
 // Changer VERSION à chaque mise à jour de l'appli.
-const VERSION='3';
+const VERSION='4';
 const CACHE='ambiance-volley-'+VERSION;
 const FILES=['./','index.html','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{ e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))); self.skipWaiting(); });
