@@ -630,6 +630,9 @@ function paintOffline(){
   const inst=matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches||navigator.standalone;
   el.innerHTML=(sw?'✓ Appli gardée dans la tablette : elle s’ouvre sans Internet.':'… Appli pas encore gardée pour le hors ligne : rechargez la page une fois avec Internet.')
     +'<br>'+(miss?'✗ '+miss+' son(s) manquant(s) : importez-les ci-dessous (ils seront aussi gardés hors ligne).':'✓ Tous les sons sont prêts hors ligne.')
+    +'<br>'+(lockState==='oui'?'✓ Écran toujours allumé : la tablette ne se met pas en veille tant que l’appli est ouverte.'
+      :lockState==='non'?'✗ Ce navigateur ne sait pas empêcher la veille : utilisez Chrome à jour, ou réglez la mise en veille de la tablette sur « Jamais » / 30 min.'
+      :'… Écran toujours allumé : touchez l’écran une fois pour l’activer.')
     +'<br>'+(inst?'✓ Appli installée.':(deferredInstall?'Bouton « 📲 Installer » en haut de l’écran.':'Pour l’installer : menu du navigateur ⋮ → « Installer l’application » ou « Ajouter à l’écran d’accueil » (sur iPad : bouton Partager → « Sur l’écran d’accueil »).'));
 }
 function paintStatus(){
@@ -810,9 +813,24 @@ window.addEventListener('appinstalled',()=>{ deferredInstall=null; $('bInstall')
 $('bInstall').onclick=async()=>{ if(!deferredInstall) return; deferredInstall.prompt(); await deferredInstall.userChoice.catch(()=>{}); deferredInstall=null; $('bInstall').hidden=true; };
 
 /* Écran toujours allumé */
-let lock=null;
-async function keepAwake(){ try{ if('wakeLock' in navigator && !lock){ lock=await navigator.wakeLock.request('screen'); lock.addEventListener('release',()=>lock=null);} }catch(e){} }
+// Verrou d'écran (Wake Lock) : demandé dès l'ouverture, redemandé à chaque toucher,
+// au retour sur l'appli, en plein écran, et vérifié toutes les 15 s (la tablette peut le relâcher).
+let lock=null, lockBusy=false, lockState='…';
+async function keepAwake(){
+  if(!('wakeLock' in navigator)){ lockState='non'; return; }
+  if(lock || lockBusy || document.visibilityState!=='visible') return;
+  lockBusy=true;
+  try{
+    lock=await navigator.wakeLock.request('screen'); lockState='oui';
+    lock.addEventListener('release',()=>{ lock=null; lockState='…'; paintOffline(); setTimeout(keepAwake,500); });
+  }catch(e){ lockState='…'; }
+  lockBusy=false; paintOffline();
+}
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') keepAwake(); });
+document.addEventListener('pointerdown',keepAwake,{passive:true});
+document.addEventListener('fullscreenchange',keepAwake);
+setInterval(keepAwake,15000);
+keepAwake();
 
 let toastT; function toast(h){ const t=$('toast'); t.innerHTML=h; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'),2600); }
 

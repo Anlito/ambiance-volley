@@ -8,7 +8,8 @@ Application pour tablette (format paysage) : l'arbitre note le score et lance l'
 - **Effets** : Ace, Super attaque, Monster block, Sauvetage, Too hot to handle, Discussion / challenge, Sifflet, Applaudissements (le bouton clignote sur balle de set ou de match). Retoucher un effet en cours l'arrête ; la musique baisse pendant un effet.
 - **Feuille de match** : bouton « 📋 Match » : points de chaque set et sets gagnés par équipe, bouton « Copier le résultat ». Chaque match terminé est gardé dans l'historique de la tablette (date, durée, détail des sets) ; un match abandonné par « Nouveau match » y est noté « interrompu ».
 - **Côtés** : bouton « ⇄ Côtés » en haut pour échanger les équipes à l'écran (changement automatique à chaque set et à 8 points du 5e set, réglable).
-- Le match est sauvegardé sur la tablette (pas de perte si la page se recharge), l'écran reste allumé.
+- Le match est sauvegardé sur la tablette (pas de perte si la page se recharge).
+- **Écran toujours allumé** : la tablette ne se met pas en veille tant que l'appli est ouverte (verrou demandé à l'ouverture, redemandé automatiquement s'il est relâché ; état visible dans Réglages).
 
 ## Installer sur la tablette
 
